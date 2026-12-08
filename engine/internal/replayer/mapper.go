@@ -46,10 +46,40 @@ func (m *Mapper) walk(a, b any) {
 		}
 	case string:
 		bv, ok := b.(string)
-		if ok && av != bv && len(av) >= minLen {
+		if ok && av != bv && generated(av, bv) {
 			m.pairs[av] = bv
 		}
 	}
+}
+
+// generated reports whether a/b look like issued values (tokens, ids), not content.
+// Content such as tag names may differ only because the new side is wrong; mapping
+// those would corrupt later requests.
+func generated(a, b string) bool {
+	if len(a) < minLen {
+		return false
+	}
+	if tokenLike(a) && tokenLike(b) {
+		return true
+	}
+	return digitMask(a) == digitMask(b)
+}
+
+func tokenLike(s string) bool {
+	if len(s) < 20 || strings.ContainsAny(s, " \t\n") {
+		return false
+	}
+	return strings.ContainsAny(s, "0123456789") &&
+		strings.IndexFunc(s, func(r rune) bool { return r >= 'A' && r <= 'z' }) >= 0
+}
+
+func digitMask(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return '9'
+		}
+		return r
+	}, s)
 }
 
 func (m *Mapper) Apply(s string) string {

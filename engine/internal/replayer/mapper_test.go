@@ -5,22 +5,22 @@ import "testing"
 func TestMapperLearnsTokens(t *testing.T) {
 	m := NewMapper()
 	m.Learn(
-		[]byte(`{"user":{"token":"eyJ.recorded.aaa","username":"ada","bio":null}}`),
-		[]byte(`{"user":{"token":"eyJ.replayed.bbb","username":"ada","bio":null}}`),
+		[]byte(`{"user":{"token":"eyJhbGci.eyJpZCI6NH0.sig111","username":"ada","bio":null}}`),
+		[]byte(`{"user":{"token":"eyJhbGci.eyJpZCI6NX0.sig222","username":"ada","bio":null}}`),
 	)
 	if m.Len() != 1 {
 		t.Fatalf("want 1 pair, got %d", m.Len())
 	}
-	if got := m.Apply("Token eyJ.recorded.aaa"); got != "Token eyJ.replayed.bbb" {
+	if got := m.Apply("Token eyJhbGci.eyJpZCI6NH0.sig111"); got != "Token eyJhbGci.eyJpZCI6NX0.sig222" {
 		t.Fatal(got)
 	}
 }
 
 func TestMapperWalksArrays(t *testing.T) {
 	m := NewMapper()
-	m.Learn([]byte(`{"a":[{"id":"abcdef1"},{"id":"abcdef2"}]}`),
-		[]byte(`{"a":[{"id":"zzzzzz1"},{"id":"zzzzzz2"}]}`))
-	if got := m.Apply(`/x/abcdef2/y?q=abcdef1`); got != "/x/zzzzzz2/y?q=zzzzzz1" {
+	m.Learn([]byte(`{"a":[{"id":"user-101"},{"id":"user-102"}]}`),
+		[]byte(`{"a":[{"id":"user-201"},{"id":"user-202"}]}`))
+	if got := m.Apply(`/x/user-102/y?q=user-101`); got != "/x/user-202/y?q=user-201" {
 		t.Fatal(got)
 	}
 }
@@ -40,6 +40,27 @@ func TestMapperLongestFirst(t *testing.T) {
 	m.pairs["abcdef"] = "111111"
 	m.pairs["abcdefgh"] = "22222222"
 	if got := m.Apply("abcdefgh abcdef"); got != "22222222 111111" {
+		t.Fatal(got)
+	}
+}
+
+func TestMapperIgnoresReorderedContent(t *testing.T) {
+	m := NewMapper()
+	m.Learn([]byte(`{"tags":["engines","testing","history"]}`),
+		[]byte(`{"tags":["history","testing","engines"]}`))
+	m.Learn([]byte(`{"title":"Parity Lambda Noise"}`), []byte(`{"title":"Replay Token Diff"}`))
+	if m.Len() != 0 {
+		t.Fatalf("content should not be mapped: %v", m.pairs)
+	}
+	if got := m.Apply("/api/articles?tag=testing"); got != "/api/articles?tag=testing" {
+		t.Fatal(got)
+	}
+}
+
+func TestMapperDigitOnlyChanges(t *testing.T) {
+	m := NewMapper()
+	m.Learn([]byte(`{"slug":"Parity-Vector-4"}`), []byte(`{"slug":"Parity-Vector-5"}`))
+	if got := m.Apply("/api/articles/Parity-Vector-4"); got != "/api/articles/Parity-Vector-5" {
 		t.Fatal(got)
 	}
 }
