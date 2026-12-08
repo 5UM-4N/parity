@@ -1,0 +1,87 @@
+from pathlib import Path
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+SCHEMA = Path(__file__).resolve().parent.parent / "store" / "schema.sql"
+
+
+def connect(url: str) -> psycopg.Connection:
+    return psycopg.connect(url, row_factory=dict_row, autocommit=True)
+
+
+def migrate(conn: psycopg.Connection):
+    conn.execute(SCHEMA.read_text())
+
+
+def recording_id(conn, name: str) -> int:
+    row = conn.execute("SELECT id FROM recordings WHERE name = %s", (name,)).fetchone()
+    if not row:
+        raise LookupError(f"no recording named {name!r}")
+    return row["id"]
+
+
+def create_recording(conn, name: str, target: str) -> int:
+    return conn.execute(
+        "INSERT INTO recordings (name, target) VALUES (%s, %s) RETURNING id", (name, target)
+    ).fetchone()["id"]
+
+
+def create_run(conn, recording: int, sides: list[str], label: str = "",
+               baseline: int | None = None) -> int:
+    return conn.execute(
+        "INSERT INTO runs (recording_id, sides, label, baseline_run) "
+        "VALUES (%s, %s, %s, %s) RETURNING id",
+        (recording, sides, label, baseline),
+    ).fetchone()["id"]
+
+
+def finish_run(conn, run: int, summary: dict, status: str = "done"):
+    conn.execute(
+        "UPDATE runs SET status = %s, summary = %s, finished_at = now() WHERE id = %s",
+        (status, Jsonb(summary), run),
+    )
+
+
+def get_run(conn, run: int) -> dict:
+    row = conn.execute("SELECT * FROM runs WHERE id = %s", (run,)).fetchone()
+    if not row:
+        raise LookupError(f"no run {run}")
+    return row
+
+
+def latest_baseline(conn, recording: int) -> int | None:
+    row = conn.execute(
+        "SELECT id FROM runs WHERE recording_id = %s AND status = 'done' "
+        "AND 'old2' = ANY(sides) ORDER BY id DESC LIMIT 1",
+        (recording,),
+    ).fetchone()
+    return row["id"] if row else None
+
+
+def replays(conn, run: int, side: str) -> dict[int, dict]:
+    rows = conn.execute(
+        "SELECT request_id, status, headers, body, error FROM replays "
+        "WHERE run_id = %s AND side = %s",
+        (run, side),
+    ).fetchall()
+    return {r["request_id"]: r for r in rows}
+
+
+def requests(conn, recording: int) -> list[dict]:
+    return conn.execute(
+        "SELECT id, session, seq, method, url FROM requests "
+        "WHERE recording_id = %s ORDER BY session, seq",
+        (recording,),
+    ).fetchall()
+
+
+def save_results(conn, run: int, rows: list[tuple]):
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM results WHERE run_id = %s", (run,))
+        cur.executemany(
+            "INSERT INTO results (run_id, request_id, endpoint, grp, verdict, diffs) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            [(run, rid, ep, grp, verdict, Jsonb(diffs)) for rid, ep, grp, verdict, diffs in rows],
+        )
