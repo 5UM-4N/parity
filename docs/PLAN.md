@@ -86,8 +86,9 @@ Timestamps, UUIDs, JWTs, header order, JSON key order, float formatting.
 ### 4.2 State — requests depend on earlier requests
 `POST /articles` then `GET /articles/slug` — the second only works after the first.
 - **Plan:** record a **session id** per client. Replay sessions as ordered chains, never shuffled.
-- Before each chain: reset both DBs to the same snapshot (Postgres template database = fast clone).
-- Old and new must start from identical data. Seed once, snapshot, clone per chain.
+- Before each chain: reset both DBs with one truncate + reseed script (see decisions/002).
+  Template-DB cloning was the first idea; it fights the app's open connection pool.
+- Old and new must start from identical data, ids and timestamps included.
 
 ### 4.3 Generated values that flow between requests
 Old service returns `id: 41`, new returns `id: 7`. The next request in the chain uses `41`.
@@ -165,31 +166,24 @@ Real traffic is not available for a demo app, so generate it honestly:
 | Findings in the original app | The surprising, interesting part |
 | Replay speed (requests/sec) | Go performance story |
 
-## 9. Repo layout
+## 9. Repo layout (as built)
 
 ```
 parity/
-├── recorder/        Go — proxy
-├── replayer/        Go — replay engine
-├── differ/          Python — normalise + diff
-├── agent/           Python — Claude loop
-├── api/             Python — FastAPI + RQ worker
-├── web/             Next.js dashboard
-├── targets/
-│   └── realworld/
-│       ├── old/     Express app (git submodule, gothinkster/node-express-realworld-example-app)
-│       └── new/     FastAPI port (agent writes here)
-├── traffic/         Newman collection + user simulator
-├── infra/           Terraform
-├── docs/
-│   ├── PLAN.md
-│   ├── CHECKLIST.md
-│   ├── REFERENCES.md
-│   ├── DESIGN.md    (week 1)
-│   └── decisions/   one short file per hard decision
-├── parity.yaml      noise rules
-├── docker-compose.yml
-└── .github/workflows/
+├── engine/          Go — cmd/recorder (proxy), cmd/replayer, internal/{store,recorder,replayer}
+├── parity/          Python package
+│   ├── normalize.py, differ.py, noise.py, analyze.py   compare + learn noise + verdicts
+│   ├── simulate.py  traffic generator (seeded user sessions)
+│   ├── agent/       Claude loop, tools, workspace, guard, budget, trace
+│   ├── api/         FastAPI + RQ job
+│   └── cli.py       `parity` command
+├── store/schema.sql recordings, requests, runs, replays, results
+├── dashboard/       Next.js
+├── targets/realworld/{old,new,reset.sql}
+├── docker/, docker-compose.yml, infra/aws/
+├── docs/            PLAN, CHECKLIST, REFERENCES, decisions/, OLD-SERVICE-NOTES
+├── parity.yaml      target, endpoints, groups, compare + accept rules
+└── .github/workflows/ci.yml
 ```
 
 ## 10. Risks
