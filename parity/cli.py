@@ -87,12 +87,9 @@ def cmd_mismatches(cfg, conn, args):
 
 def cmd_runs(cfg, conn, args):
     rec = db.recording_id(conn, args.recording)
-    for r in conn.execute(
-        "SELECT id, label, sides, status, summary->>'parity' AS parity, created_at FROM runs "
-        "WHERE recording_id = %s ORDER BY id", (rec,)
-    ):
+    for r in db.list_runs(conn, rec):
         print(f"{r['id']:>4}  {r['status']:<8} {','.join(r['sides']):<9} "
-              f"{r['parity'] or '-':<7} {r['label']}")
+              f"{report.pct(r['parity'])}  {r['label']}")
 
 
 def cmd_findings(cfg, conn, args):
