@@ -95,6 +95,22 @@ def cmd_runs(cfg, conn, args):
               f"{r['parity'] or '-':<7} {r['label']}")
 
 
+def cmd_agent(cfg, conn, args):
+    from .agent.loop import ClaudeLLM
+    from .agent.session import port
+
+    groups = args.group or list(cfg.groups)
+    unknown = set(groups) - set(cfg.groups)
+    if unknown:
+        sys.exit(f"unknown group(s): {', '.join(sorted(unknown))}")
+    outcomes = port(cfg, conn, args.recording, groups, ClaudeLLM(effort=args.effort),
+                    max_usd=args.max_usd, max_steps=args.max_steps)
+    for o in outcomes:
+        print(f"{o.group:<10} {o.status:<9} {report.pct(o.parity)}  runs {o.runs}")
+        if o.note:
+            print(f"  {o.note}")
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="parity")
     p.add_argument("-c", "--config", default="parity.yaml")
@@ -128,6 +144,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--group")
     s.add_argument("--limit", type=int, default=10)
 
+    s = sub.add_parser("agent", help="let Claude port groups until parity is reached")
+    s.add_argument("--recording", required=True)
+    s.add_argument("--group", action="append", help="group to port (repeatable); default all")
+    s.add_argument("--max-usd", type=float, default=10.0)
+    s.add_argument("--max-steps", type=int, default=150)
+    s.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], default="high")
+
     s = sub.add_parser("runs", help="list runs of a recording")
     s.add_argument("--recording", required=True)
     return p
@@ -136,6 +159,7 @@ def parser() -> argparse.ArgumentParser:
 COMMANDS = {
     "init": cmd_init, "record": cmd_record, "baseline": cmd_baseline, "replay": cmd_replay,
     "report": cmd_report, "mismatches": cmd_mismatches, "runs": cmd_runs,
+    "agent": cmd_agent,
 }
 
 
