@@ -12,17 +12,18 @@ def bar(v, width: int = 20) -> str:
 def table(summary: dict, by: str = "endpoints") -> str:
     rows = summary.get(by, {})
     name_w = max([len(k) for k in rows] + [8])
-    lines = [f"{'name':<{name_w}}  {'parity':>6}  {'':20}  match  miss  flaky  err"]
+    lines = [f"{'name':<{name_w}}  {'parity':>6}  {'':20}  match  acc  miss  flaky  err"]
     for name, c in rows.items():
         lines.append(
             f"{name:<{name_w}}  {pct(c['parity'])}  {bar(c['parity'])}  "
-            f"{c.get('match', 0):5}  {c.get('mismatch', 0):4}  "
+            f"{c.get('match', 0):5}  {c.get('accepted', 0):3}  {c.get('mismatch', 0):4}  "
             f"{c.get('flaky', 0):5}  {c.get('error', 0):3}"
         )
     t = summary.get("totals", {})
     lines.append(
         f"\noverall {pct(summary.get('parity'))}  "
-        f"({t.get('match', 0)} match, {t.get('mismatch', 0)} mismatch, "
+        f"({t.get('match', 0)} match, {t.get('accepted', 0)} accepted, "
+        f"{t.get('mismatch', 0)} mismatch, "
         f"{t.get('flaky', 0)} flaky, {t.get('error', 0)} error)"
     )
     return "\n".join(lines)
