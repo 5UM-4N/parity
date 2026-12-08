@@ -56,3 +56,18 @@ def test_bodies_and_mismatches(conn):
     assert [r["url"] for r in db.mismatches(conn, run, ["GET /api/tags"])] == ["/api/tags"]
     assert [r["url"] for r in db.mismatches(conn, run, group="users")] == ["/api/users"]
     assert len(db.mismatches(conn, run, limit=1)) == 1
+
+
+def test_listings(conn):
+    rec = db.create_recording(conn, "r1", "realworld")
+    conn.execute(
+        "INSERT INTO requests (recording_id, session, seq, method, url, status) "
+        "VALUES (%s, 's1', 0, 'GET', '/api/tags', 200)", (rec,)
+    )
+    db.create_recording(conn, "r2", "realworld")
+    assert [(r["name"], r["requests"]) for r in db.list_recordings(conn)] == [("r1", 1), ("r2", 0)]
+    run = db.create_run(conn, rec, ["old", "old2"], label="baseline")
+    db.finish_run(conn, run, {"parity": 0.5})
+    db.create_run(conn, rec, ["new"])
+    runs = db.list_runs(conn, rec)
+    assert [(r["status"], r["parity"]) for r in runs] == [("done", 0.5), ("running", None)]

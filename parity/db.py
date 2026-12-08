@@ -106,3 +106,20 @@ def mismatches(conn, run: int, endpoints: list[str] | None = None, group: str | 
         sql += " AND r.grp = %s"
         params.append(group)
     return conn.execute(sql + " ORDER BY r.request_id LIMIT %s", [*params, limit]).fetchall()
+
+
+def list_recordings(conn) -> list[dict]:
+    return conn.execute(
+        "SELECT r.id, r.name, r.target, r.created_at, count(q.id) AS requests "
+        "FROM recordings r LEFT JOIN requests q ON q.recording_id = r.id "
+        "GROUP BY r.id ORDER BY r.id"
+    ).fetchall()
+
+
+def list_runs(conn, recording: int) -> list[dict]:
+    return conn.execute(
+        "SELECT id, label, sides, status, baseline_run, created_at, finished_at, "
+        "(summary->>'parity')::float AS parity FROM runs "
+        "WHERE recording_id = %s ORDER BY id",
+        (recording,),
+    ).fetchall()
