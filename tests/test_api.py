@@ -43,3 +43,21 @@ def test_run_and_mismatches(client, conn):
     rows = client.get(f"/api/runs/{run}/mismatches", params={"group": "tags"}).json()
     assert rows[0]["url"] == "/api/tags"
     assert client.get(f"/api/runs/{run}/mismatches", params={"group": "users"}).json() == []
+
+
+def test_replay_enqueues(conn, pg_url):
+    seed(conn)
+    queued = []
+    client = TestClient(create_app(pg_url, lambda run, start: queued.append((run, start))))
+    assert client.post("/api/recordings/r1/replays", json={}).status_code == 409
+    rec = db.recording_id(conn, "r1")
+    db.finish_run(conn, db.create_run(conn, rec, ["old", "old2"]), {"parity": 1.0})
+    res = client.post("/api/recordings/r1/replays", json={"label": "x", "start": False})
+    assert res.status_code == 202
+    assert queued == [(res.json()["run"], False)]
+    assert db.get_run(conn, res.json()["run"])["label"] == "x"
+
+
+def test_replay_without_queue(client, conn):
+    seed(conn)
+    assert client.post("/api/recordings/r1/replays", json={}).status_code == 503

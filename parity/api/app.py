@@ -2,11 +2,18 @@ import os
 from collections.abc import Iterator
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel
 
 from .. import config, db
+from . import jobs
 
 
-def create_app(store: str) -> FastAPI:
+class ReplayIn(BaseModel):
+    label: str = "api"
+    start: bool = True
+
+
+def create_app(store: str, enqueue=None) -> FastAPI:
     app = FastAPI(title="parity")
 
     def conn() -> Iterator:
@@ -46,8 +53,28 @@ def create_app(store: str) -> FastAPI:
                    group: str | None = None, limit: int = Query(20, ge=1, le=200)):
         return db.mismatches(c, r["id"], [endpoint] if endpoint else None, group, limit)
 
+    @app.post("/api/recordings/{name}/replays", status_code=202)
+    def replay(body: ReplayIn, rec: int = Depends(recording), c=Depends(conn)):
+        if enqueue is None:
+            raise HTTPException(503, "no job queue configured")
+        base = db.latest_baseline(c, rec)
+        if base is None:
+            raise HTTPException(409, "recording has no baseline yet")
+        run_id = db.create_run(c, rec, ["new"], label=body.label, baseline=base)
+        enqueue(run_id, body.start)
+        return {"run": run_id}
+
     return app
 
 
 def default() -> FastAPI:
-    return create_app(config.load(os.environ.get("PARITY_CONFIG", "parity.yaml")).store)
+    from redis import Redis
+    from rq import Queue
+
+    path = os.environ.get("PARITY_CONFIG", "parity.yaml")
+    queue = Queue("parity", connection=Redis.from_url(os.environ.get("REDIS_URL", "redis://")))
+
+    def enqueue(run_id: int, start: bool):
+        queue.enqueue(jobs.replay, path, run_id, start, job_timeout=1800)
+
+    return create_app(config.load(path).store, enqueue)
