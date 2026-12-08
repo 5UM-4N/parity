@@ -39,7 +39,7 @@ in bulk.
   an error result instead of running half an input.
 
 ## Why not a framework
-The loop is ~200 lines and every rule above lives in it. A framework would hide exactly
+The loop is ~150 lines and every rule above lives in it. A framework would hide exactly
 the parts that need to be auditable.
 
 ## Status
