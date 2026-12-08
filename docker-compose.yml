@@ -1,0 +1,57 @@
+# Local stack. Run scripts/fetch-target.sh first so targets/realworld/old exists.
+x-parity-env: &parity-env
+  PG_URL: postgresql://postgres@db:5432
+  REDIS_URL: redis://redis:6379
+  OLD_HOST: old
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 20
+
+  setup:
+    image: postgres:17
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PG_URL: postgresql://postgres@db:5432
+    volumes:
+      - ./scripts:/work/scripts:ro
+      - ./targets/realworld/old:/work/targets/realworld/old:ro
+    entrypoint: ["bash", "/work/scripts/setup-db.sh"]
+
+  redis:
+    image: redis:8
+
+  old:
+    build: { context: targets/realworld/old, dockerfile: ../../../docker/old.Dockerfile }
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql://postgres@db:5432/realworld_old
+      JWT_SECRET: parity-secret
+
+  api:
+    build: { context: ., dockerfile: docker/parity.Dockerfile }
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    environment: *parity-env
+    command: ["sh", "-c", "parity init && uvicorn parity.api.app:default --factory --host 0.0.0.0 --port 8077"]
+    ports: ["8077:8077"]
+
+  worker:
+    build: { context: ., dockerfile: docker/parity.Dockerfile }
+    depends_on: [api, old]
+    environment: *parity-env
+    command: ["rq", "worker", "parity", "--url", "redis://redis:6379"]
+
+  dashboard:
+    build: { context: ., dockerfile: docker/dashboard.Dockerfile }
+    depends_on: [api]
+    ports: ["3200:3200"]
