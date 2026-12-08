@@ -6,7 +6,7 @@ is generated from the recording; this file is not.
 | # | what | why it matters | port decision |
 |---|------|----------------|---------------|
 | 1 | `POST /api/users` returns the internal `id` in the user object | leaks a sequential id; not in the RealWorld spec | copied for parity; flag upstream |
-| 2 | Bad bodies echo raw JS errors: `{bad` gives the JSON parser message, `{"user": null}` gives `Cannot destructure property 'email' ...` | leaks internals; text is V8-specific | copied the exact messages for parity |
+| 2 | Bad bodies echo raw JS errors: `{bad` gives the JSON parser message, `{"user": null}` gives `Cannot destructure property 'email' ...` | leaks internals; text is V8-specific | destructure message copied where the recording hits it; parser text not copied |
 | 3 | `GET /api/articles?limit=abc` returns 200 with the default page | invalid input silently accepted | copied |
 | 4 | Following an unknown user returns 500 with the Prisma error, including a server file path | should be 404; leaks paths and ORM details | status copied; good `accept` candidate |
 | 5 | Tags with equal counts come back in no fixed order | output depends on DB plan | noise model treats `$.tags` as order-insensitive |
