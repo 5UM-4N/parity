@@ -1,0 +1,52 @@
+# Parity config for the RealWorld target. ${VAR:-default} reads environment variables.
+target: realworld
+store: ${PG_URL:-postgresql://postgres@localhost:5432}/parity
+reset_sql: targets/realworld/reset.sql
+
+old:
+  url: http://localhost:${OLD_PORT:-3101}
+  db: ${PG_URL:-postgresql://postgres@localhost:5432}/realworld_old
+  src: targets/realworld/old/src
+
+new:
+  url: http://localhost:${NEW_PORT:-3102}
+  db: ${PG_URL:-postgresql://postgres@localhost:5432}/realworld_new
+  src: targets/realworld/new
+  cmd: [uv, run, --project, targets/realworld/new, uvicorn, app.main:app, --port, "${NEW_PORT:-3102}", --app-dir, targets/realworld/new]
+
+# Route templates: concrete paths are grouped under these for per-endpoint parity.
+endpoints:
+  - POST /api/users
+  - POST /api/users/login
+  - GET /api/user
+  - PUT /api/user
+  - GET /api/profiles/:username
+  - POST /api/profiles/:username/follow
+  - DELETE /api/profiles/:username/follow
+  - GET /api/articles
+  - GET /api/articles/feed
+  - POST /api/articles
+  - GET /api/articles/:slug
+  - PUT /api/articles/:slug
+  - DELETE /api/articles/:slug
+  - GET /api/articles/:slug/comments
+  - POST /api/articles/:slug/comments
+  - DELETE /api/articles/:slug/comments/:id
+  - POST /api/articles/:slug/favorite
+  - DELETE /api/articles/:slug/favorite
+  - GET /api/tags
+
+# The agent ports one group at a time, in this order.
+groups:
+  users: [POST /api/users, POST /api/users/login, GET /api/user, PUT /api/user]
+  profiles: [GET /api/profiles/:username, POST /api/profiles/:username/follow, DELETE /api/profiles/:username/follow]
+  articles: [GET /api/articles, GET /api/articles/feed, POST /api/articles, GET /api/articles/:slug, PUT /api/articles/:slug, DELETE /api/articles/:slug]
+  comments: [GET /api/articles/:slug/comments, POST /api/articles/:slug/comments, DELETE /api/articles/:slug/comments/:id]
+  favorites: [POST /api/articles/:slug/favorite, DELETE /api/articles/:slug/favorite]
+  tags: [GET /api/tags]
+
+# Human-owned rules. The agent cannot edit this file.
+compare:
+  headers: [content-type]
+  ignore: []
+  unordered: []
