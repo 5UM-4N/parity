@@ -10,7 +10,7 @@ old:
 
 new:
   url: http://localhost:${NEW_PORT:-3102}
-  db: ${PG_URL:-postgresql://postgres@localhost:5432}/realworld_new
+  db: ${PG_URL:-postgresql://postgres@localhost:5432}/${NEW_DB_NAME:-realworld_new}
   src: targets/realworld/new
   cmd: [uv, run, --project, targets/realworld/new, uvicorn, app.main:app, --port, "${NEW_PORT:-3102}", --app-dir, targets/realworld/new]
 
