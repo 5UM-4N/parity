@@ -1,0 +1,7 @@
+.git
+.venv
+**/node_modules
+**/.next
+.parity
+targets/realworld/old
+**/__pycache__
