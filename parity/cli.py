@@ -5,6 +5,7 @@ import sys
 import time
 
 from . import analyze, config, db, engine, report, simulate
+from .service import Service
 
 
 def wait_port(host: str, port: int, timeout: float = 15):
@@ -59,7 +60,11 @@ def cmd_replay(cfg, conn, args):
     if base is None:
         sys.exit(f"no baseline for {args.recording}; run `parity baseline` first")
     run_id = db.create_run(conn, rec, ["new"], label=args.label, baseline=base)
-    summary = _replay_and_analyze(cfg, conn, run_id, args.by)
+    if args.start:
+        with Service(cfg):
+            summary = _replay_and_analyze(cfg, conn, run_id, args.by)
+    else:
+        summary = _replay_and_analyze(cfg, conn, run_id, args.by)
     if args.min is not None and (summary["parity"] or 0) < args.min:
         sys.exit(1)
 
@@ -119,6 +124,7 @@ def parser() -> argparse.ArgumentParser:
         if name == "replay":
             s.add_argument("--label", default="")
             s.add_argument("--min", type=float, help="exit 1 if parity is below this")
+            s.add_argument("--start", action="store_true", help="start the new service from config")
 
     s = sub.add_parser("report", help="print a run's parity table")
     s.add_argument("--run", type=int, required=True)
