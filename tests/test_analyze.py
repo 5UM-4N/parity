@@ -87,3 +87,28 @@ def test_judge_new_side_error():
     verdict, diffs = analyze.judge(old, new, "GET /x", NoiseModel(), Rules(), [])
     assert verdict == "mismatch" and diffs[0].kind == "error"
     assert analyze.judge(None, new, "GET /x", NoiseModel(), Rules(), [])[0] == "error"
+
+
+def test_accepted_divergence():
+    from parity.config import Accept
+    from parity.differ import Rules
+    from parity.noise import NoiseModel
+
+    def row(status, body):
+        return {"status": status, "headers": {}, "body": json.dumps(body).encode(), "error": ""}
+
+    ep = "POST /api/profiles/:username/follow"
+    accept = [Accept(ep, "type", "old service leaks a stack trace", path="$")]
+    old, new = row(500, "Error at /app/src/x.ts:12"), row(500, {"message": "user not found"})
+    verdict, diffs = analyze.judge(old, new, ep, NoiseModel(), Rules(), [], accept)
+    assert verdict == analyze.ACCEPTED and diffs
+    verdict, _ = analyze.judge(old, new, ep, NoiseModel(), Rules(), [], [])
+    assert verdict == analyze.MISMATCH
+    verdict, _ = analyze.judge(old, new, "GET /api/tags", NoiseModel(), Rules(), [], accept)
+    assert verdict == analyze.MISMATCH
+
+
+def test_accepted_counts_as_parity():
+    rows = [(1, "e", "g", "match", []), (2, "e", "g", "accepted", []),
+            (3, "e", "g", "mismatch", [])]
+    assert analyze.summarize(rows)["parity"] == 0.6667

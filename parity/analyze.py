@@ -1,13 +1,14 @@
 from collections import defaultdict
 
 from . import db
-from .config import Config
+from .config import Accept, Config
 from .differ import Difference, Rules, compare
+from .jsonpath import matches
 from .noise import NoiseModel
 from .normalize import Response, normalize
 from .routes import Router
 
-MATCH, MISMATCH, FLAKY, ERROR = "match", "mismatch", "flaky", "error"
+MATCH, MISMATCH, FLAKY, ERROR, ACCEPTED = "match", "mismatch", "flaky", "error", "accepted"
 
 
 def to_norm(row: dict, keep_headers: list[str]):
@@ -31,8 +32,14 @@ def learn_noise(conn, baseline: int, router: Router, keep_headers: list[str]):
     return model, unstable
 
 
+def accepted(endpoint: str, d: Difference, accept: list[Accept]) -> bool:
+    return any(a.endpoint == endpoint and a.kind == d.kind
+               and (a.path is None or matches(a.path, d.path)) for a in accept)
+
+
 def judge(old: dict | None, new: dict | None, endpoint: str, model: NoiseModel,
-          rules: Rules, keep_headers: list[str]) -> tuple[str, list[Difference]]:
+          rules: Rules, keep_headers: list[str],
+          accept: list[Accept] = ()) -> tuple[str, list[Difference]]:
     if old is None or old["error"]:
         return ERROR, []
     if new is None:
@@ -41,7 +48,11 @@ def judge(old: dict | None, new: dict | None, endpoint: str, model: NoiseModel,
         return MISMATCH, [Difference("error", (), None, new["error"])]
     diffs = compare(to_norm(old, keep_headers), to_norm(new, keep_headers), rules)
     diffs = model.filter(endpoint, diffs)
-    return (MISMATCH if diffs else MATCH), diffs
+    if not diffs:
+        return MATCH, []
+    if all(accepted(endpoint, d, accept) for d in diffs):
+        return ACCEPTED, diffs
+    return MISMATCH, [d for d in diffs if not accepted(endpoint, d, accept)]
 
 
 def analyze(conn, cfg: Config, run_id: int) -> dict:
@@ -65,7 +76,8 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
         if req["id"] in unstable:
             verdict, diffs = FLAKY, []
         else:
-            verdict, diffs = judge(old.get(req["id"]), new.get(req["id"]), ep, model, rules, keep)
+            verdict, diffs = judge(old.get(req["id"]), new.get(req["id"]), ep, model, rules, keep,
+                                   cfg.accept)
         rows.append((req["id"], ep, grp, verdict, [d.to_dict() for d in diffs]))
 
     db.save_results(conn, run_id, rows)
@@ -84,8 +96,9 @@ def summarize(rows: list[tuple]) -> dict:
             bucket[verdict] += 1
 
     def score(c):
-        judged = c[MATCH] + c[MISMATCH]
-        return round(c[MATCH] / judged, 4) if judged else None
+        good = c.get(MATCH, 0) + c.get(ACCEPTED, 0)
+        judged = good + c.get(MISMATCH, 0)
+        return round(good / judged, 4) if judged else None
 
     return {
         "parity": score(totals),
