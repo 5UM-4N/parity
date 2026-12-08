@@ -77,16 +77,8 @@ def cmd_report(cfg, conn, args):
 
 
 def cmd_mismatches(cfg, conn, args):
-    sql = ("SELECT r.request_id, q.method, q.url, r.diffs FROM results r "
-           "JOIN requests q ON q.id = r.request_id WHERE r.run_id = %s AND r.verdict = 'mismatch'")
-    params: list = [args.run]
-    if args.endpoint:
-        sql += " AND r.endpoint = %s"
-        params.append(args.endpoint)
-    if args.group:
-        sql += " AND r.grp = %s"
-        params.append(args.group)
-    rows = conn.execute(sql + " ORDER BY r.request_id LIMIT %s", [*params, args.limit]).fetchall()
+    rows = db.mismatches(conn, args.run, [args.endpoint] if args.endpoint else None,
+                         args.group, args.limit)
     for row in rows:
         print(report.mismatch_text(row))
     if not rows:

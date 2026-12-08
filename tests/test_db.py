@@ -35,3 +35,24 @@ def test_results_replaced(conn):
     rows = conn.execute("SELECT verdict FROM results WHERE run_id = %s", (run,)).fetchall()
     assert rows == [{"verdict": "match"}]
     assert [r["url"] for r in db.requests(conn, rec)] == ["/api/tags"]
+
+
+def test_bodies_and_mismatches(conn):
+    rec = db.create_recording(conn, "r1", "realworld")
+    ids = [conn.execute(
+        "INSERT INTO requests (recording_id, session, seq, method, url, body, status) "
+        "VALUES (%s, 's1', %s, %s, %s, %s, 200) RETURNING id", (rec, i, m, u, b)
+    ).fetchone()["id"] for i, (m, u, b) in enumerate([
+        ("GET", "/api/tags", b""),
+        ("POST", "/api/users", b'{"user": {}}'),
+    ])]
+    assert db.request_bodies(conn, rec) == [b'{"user": {}}']
+    run = db.create_run(conn, rec, ["new"])
+    db.save_results(conn, run, [
+        (ids[0], "GET /api/tags", "tags", "mismatch", [{"kind": "order"}]),
+        (ids[1], "POST /api/users", "users", "mismatch", [{"kind": "status"}]),
+    ])
+    assert len(db.mismatches(conn, run)) == 2
+    assert [r["url"] for r in db.mismatches(conn, run, ["GET /api/tags"])] == ["/api/tags"]
+    assert [r["url"] for r in db.mismatches(conn, run, group="users")] == ["/api/users"]
+    assert len(db.mismatches(conn, run, limit=1)) == 1

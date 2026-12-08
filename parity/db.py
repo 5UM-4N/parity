@@ -85,3 +85,24 @@ def save_results(conn, run: int, rows: list[tuple]):
             "VALUES (%s, %s, %s, %s, %s, %s)",
             [(run, rid, ep, grp, verdict, Jsonb(diffs)) for rid, ep, grp, verdict, diffs in rows],
         )
+
+
+def request_bodies(conn, recording: int) -> list[bytes]:
+    rows = conn.execute(
+        "SELECT body FROM requests WHERE recording_id = %s AND body <> ''", (recording,)
+    ).fetchall()
+    return [bytes(r["body"]) for r in rows]
+
+
+def mismatches(conn, run: int, endpoints: list[str] | None = None, group: str | None = None,
+               limit: int = 10) -> list[dict]:
+    sql = ("SELECT r.request_id, q.method, q.url, r.diffs FROM results r "
+           "JOIN requests q ON q.id = r.request_id WHERE r.run_id = %s AND r.verdict = 'mismatch'")
+    params: list = [run]
+    if endpoints:
+        sql += " AND r.endpoint = ANY(%s)"
+        params.append(endpoints)
+    if group:
+        sql += " AND r.grp = %s"
+        params.append(group)
+    return conn.execute(sql + " ORDER BY r.request_id LIMIT %s", [*params, limit]).fetchall()
