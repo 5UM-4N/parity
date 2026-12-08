@@ -1,0 +1,125 @@
+package replayer
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/ThiruvarankanM/parity/engine/internal/store"
+)
+
+type Saver interface {
+	SaveReplay(ctx context.Context, run, request int64, side string, res store.Result) error
+}
+
+type Resetter interface {
+	Reset(ctx context.Context) error
+}
+
+type Side struct {
+	Name  string
+	URL   string
+	Reset Resetter
+}
+
+type Replayer struct {
+	Client  *http.Client
+	Saver   Saver
+	MaxBody int64
+	// Progress is called after each session, if set.
+	Progress func(side string, done, total int)
+}
+
+var skipHeaders = map[string]bool{
+	"host": true, "content-length": true, "connection": true, "accept-encoding": true,
+	"transfer-encoding": true, "keep-alive": true, "te": true, "upgrade": true,
+}
+
+func New(saver Saver) *Replayer {
+	return &Replayer{
+		Client: &http.Client{
+			Timeout:   15 * time.Second,
+			Transport: &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 4},
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		Saver:   saver,
+		MaxBody: 4 << 20,
+	}
+}
+
+// Sessions splits requests (sorted by session, seq) into ordered sessions.
+func Sessions(reqs []store.Request) [][]store.Request {
+	var out [][]store.Request
+	for i, r := range reqs {
+		if i == 0 || r.Session != reqs[i-1].Session {
+			out = append(out, nil)
+		}
+		out[len(out)-1] = append(out[len(out)-1], r)
+	}
+	return out
+}
+
+func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []store.Request) error {
+	sessions := Sessions(reqs)
+	for i, sess := range sessions {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if side.Reset != nil {
+			if err := side.Reset.Reset(ctx); err != nil {
+				return fmt.Errorf("reset %s before session %s: %w", side.Name, sess[0].Session, err)
+			}
+		}
+		m := NewMapper()
+		for _, req := range sess {
+			res := rp.send(ctx, side.URL, req, m)
+			if res.Err == "" {
+				m.Learn(req.RespBody, res.Body)
+			}
+			if err := rp.Saver.SaveReplay(ctx, run, req.ID, side.Name, res); err != nil {
+				return fmt.Errorf("save replay %d/%s: %w", req.ID, side.Name, err)
+			}
+		}
+		if rp.Progress != nil {
+			rp.Progress(side.Name, i+1, len(sessions))
+		}
+	}
+	return nil
+}
+
+func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper) store.Result {
+	body := []byte(m.Apply(string(r.Body)))
+	req, err := http.NewRequestWithContext(ctx, r.Method,
+		strings.TrimRight(base, "/")+m.Apply(r.URL), bytes.NewReader(body))
+	if err != nil {
+		return store.Result{Err: err.Error()}
+	}
+	for k, v := range r.Headers {
+		if !skipHeaders[strings.ToLower(k)] {
+			req.Header.Set(k, m.Apply(v))
+		}
+	}
+	start := time.Now()
+	resp, err := rp.Client.Do(req)
+	if err != nil {
+		return store.Result{Err: err.Error(), Duration: time.Since(start)}
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(io.LimitReader(resp.Body, rp.MaxBody))
+	res := store.Result{
+		Status:   resp.StatusCode,
+		Headers:  store.FlattenHeaders(resp.Header),
+		Body:     out,
+		Duration: time.Since(start),
+	}
+	if err != nil {
+		res.Err = "read body: " + err.Error()
+	}
+	return res
+}
