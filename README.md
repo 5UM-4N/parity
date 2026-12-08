@@ -55,7 +55,7 @@ Needs Postgres, Redis, Go 1.26, Node 22+, [uv](https://docs.astral.sh/uv/).
 ```
 make setup                      # deps, fetch target, create DBs, store tables
 make old                        # old service on :3101 (separate terminal)
-uv run parity record --recording rw1
+uv run parity record --name rw1  # proxy on :3100, simulated users
 uv run parity baseline --recording rw1
 uv run parity replay --recording rw1 --start      # starts new on :3102
 uv run parity report --run <id> --by groups
