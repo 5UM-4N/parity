@@ -29,3 +29,21 @@ def test_repo_config_loads():
     assert cfg.target == "realworld"
     grouped = {e for members in cfg.groups.values() for e in members}
     assert grouped == set(cfg.endpoints)
+
+
+def test_accept_rules(tmp_path):
+    (tmp_path / "parity.yaml").write_text(
+        """
+target: demo
+store: x
+reset_sql: r.sql
+old: {url: u, db: d, src: o}
+new: {url: u, db: d, src: n}
+accept:
+  - {endpoint: GET /a, kind: body, reason: old leaks a stack trace}
+  - {endpoint: GET /a, kind: missing, path: "$.user.id", reason: internal id}
+"""
+    )
+    cfg = config.load(tmp_path / "parity.yaml")
+    assert [a.path for a in cfg.accept] == [None, "$.user.id"]
+    assert cfg.accept[0].reason == "old leaks a stack trace"

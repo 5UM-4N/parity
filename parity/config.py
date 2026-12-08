@@ -26,6 +26,14 @@ class Compare:
 
 
 @dataclass
+class Accept:
+    endpoint: str
+    kind: str
+    reason: str
+    path: str | None = None
+
+
+@dataclass
 class Config:
     root: Path
     target: str
@@ -41,6 +49,7 @@ class Config:
     endpoints: list[str]
     groups: dict[str, list[str]]
     compare: Compare
+    accept: list[Accept] = field(default_factory=list)
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -68,4 +77,5 @@ def load(path: str | Path = "parity.yaml") -> Config:
         endpoints=raw.get("endpoints", []),
         groups=raw.get("groups", {}),
         compare=Compare(**raw.get("compare", {})),
+        accept=[Accept(**a) for a in raw.get("accept") or []],
     )
