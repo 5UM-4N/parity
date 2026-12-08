@@ -56,7 +56,8 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
     model, unstable = learn_noise(conn, baseline, router, keep)
 
     old = db.replays(conn, baseline, "old")
-    new = db.replays(conn, run_id, "new")
+    # a baseline run scores old against itself, which shows how stable the service is
+    new = db.replays(conn, run_id, "new" if "new" in run["sides"] else "old2")
     rows = []
     for req in db.requests(conn, run["recording_id"]):
         ep = router.match(req["method"], req["url"])
