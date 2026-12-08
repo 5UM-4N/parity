@@ -5,3 +5,12 @@ __pycache__/
 node_modules/
 .next/
 *.log
+targets/realworld/old/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+coverage.out
+.parity/
+.terraform/
+*.tfstate*
