@@ -4,7 +4,7 @@ import socket
 import sys
 import time
 
-from . import analyze, config, db, engine, report, simulate
+from . import analyze, config, db, engine, findings, report, simulate
 from .service import Service
 
 
@@ -95,6 +95,15 @@ def cmd_runs(cfg, conn, args):
               f"{r['parity'] or '-':<7} {r['label']}")
 
 
+def cmd_findings(cfg, conn, args):
+    md = findings.build(conn, cfg, args.recording)
+    if args.out:
+        open(args.out, "w").write(md)
+        print(f"wrote {args.out}")
+    else:
+        print(md, end="")
+
+
 def cmd_agent(cfg, conn, args):
     from .agent.loop import ClaudeLLM
     from .agent.session import port
@@ -144,6 +153,10 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--group")
     s.add_argument("--limit", type=int, default=10)
 
+    s = sub.add_parser("findings", help="write what the recording reveals about the old service")
+    s.add_argument("--recording", required=True)
+    s.add_argument("--out")
+
     s = sub.add_parser("agent", help="let Claude port groups until parity is reached")
     s.add_argument("--recording", required=True)
     s.add_argument("--group", action="append", help="group to port (repeatable); default all")
@@ -159,7 +172,7 @@ def parser() -> argparse.ArgumentParser:
 COMMANDS = {
     "init": cmd_init, "record": cmd_record, "baseline": cmd_baseline, "replay": cmd_replay,
     "report": cmd_report, "mismatches": cmd_mismatches, "runs": cmd_runs,
-    "agent": cmd_agent,
+    "agent": cmd_agent, "findings": cmd_findings,
 }
 
 
