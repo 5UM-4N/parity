@@ -40,7 +40,7 @@ func fakeService() *httptest.Server {
 		switch r.URL.Path {
 		case "/login":
 			issued++
-			current = fmt.Sprintf("token-live-%03d", issued)
+			current = fmt.Sprintf("tokLive%015d", issued)
 			fmt.Fprintf(w, `{"token":%q}`, current)
 		case "/me":
 			if r.Header.Get("Authorization") != "Token "+current {
@@ -59,15 +59,15 @@ func TestReplayMapsTokensAndResetsPerSession(t *testing.T) {
 
 	reqs := []store.Request{
 		{ID: 1, Session: "a", Seq: 0, Method: "POST", URL: "/login",
-			RespBody: []byte(`{"token":"token-recorded-a"}`)},
+			RespBody: []byte(`{"token":"tokRecordedA000000001"}`)},
 		{ID: 2, Session: "a", Seq: 1, Method: "POST", URL: "/me",
-			Headers: map[string]string{"authorization": "Token token-recorded-a",
+			Headers: map[string]string{"authorization": "Token tokRecordedA000000001",
 				"host": "recorded.example"},
-			Body: []byte(`token-recorded-a`)},
+			Body: []byte(`tokRecordedA000000001`)},
 		{ID: 3, Session: "b", Seq: 0, Method: "POST", URL: "/login",
-			RespBody: []byte(`{"token":"token-recorded-b"}`)},
+			RespBody: []byte(`{"token":"tokRecordedB000000002"}`)},
 		{ID: 4, Session: "b", Seq: 1, Method: "POST", URL: "/me",
-			Headers: map[string]string{"authorization": "Token token-recorded-b"}},
+			Headers: map[string]string{"authorization": "Token tokRecordedB000000002"}},
 	}
 
 	saver := &memSaver{got: map[int64]store.Result{}}
@@ -86,7 +86,7 @@ func TestReplayMapsTokensAndResetsPerSession(t *testing.T) {
 	if saver.got[2].Status != 200 || saver.got[4].Status != 200 {
 		t.Fatalf("mapped requests failed: %d %d", saver.got[2].Status, saver.got[4].Status)
 	}
-	if string(saver.got[2].Body) != `{"ok":true,"echo":"token-live-001"}` {
+	if string(saver.got[2].Body) != `{"ok":true,"echo":"tokLive000000000000001"}` {
 		t.Fatalf("body not mapped: %s", saver.got[2].Body)
 	}
 }
