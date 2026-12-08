@@ -7,7 +7,8 @@ from .normalize import parse_body
 from .routes import Router
 
 SECRET_KEYS = {"password", "passwordhash", "hash", "salt", "secret"}
-STACK = re.compile(r"\bat .+\.(?:ts|js):\d+|/src/\S+\.(?:ts|js)")
+STACK = re.compile(r"[\w./-]+\.(?:ts|js):\d+(?::\d+)?")
+HOME = re.compile(r"(?:/Users|/home)/[^/\s]+")
 
 
 def _secret_paths(value, path=()):
@@ -22,7 +23,7 @@ def _secret_paths(value, path=()):
 
 
 def _oneline(text: str, limit: int = 160) -> str:
-    return " ".join(text[:limit].split()).replace("`", "'")
+    return " ".join(HOME.sub("~", text)[:limit].split()).replace("`", "'")
 
 
 def scan(rows: list[dict], router: Router) -> dict:
@@ -36,7 +37,7 @@ def scan(rows: list[dict], router: Router) -> dict:
         if is_json:
             for p in _secret_paths(body):
                 leaks[(ep, generalize(p))] += 1
-        text = raw.decode(errors="replace")
+        text = body if isinstance(body, str) else raw.decode(errors="replace")
         if r["status"] >= 500:
             e = errors.setdefault(ep, {"count": 0, "sample": _oneline(text)})
             e["count"] += 1

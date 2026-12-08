@@ -19,6 +19,8 @@ ROWS = [
         {"article": {"favoritedBy": [{"id": 2, "password": "$2b$10$def"}]}}),
     row("POST", "/api/profiles/ghost/follow", 500,
         b"Error: not found\n    at follow (/app/src/profile.service.ts:42:11)"),
+    row("POST", "/api/articles/c-3/favorite", 500,
+        "Invalid invocation in\n/Users/someone/app/dist/main.js:659:70"),
     row("GET", "/api/tags", 200, {"tags": ["a"], "password": ""}),
 ]
 
@@ -27,9 +29,13 @@ def test_scan():
     found = scan(ROWS, ROUTER)
     assert found["leaks"] == [{"endpoint": "POST /api/articles/:slug/favorite",
                                "path": "$.article.favoritedBy[*].password", "count": 2}]
-    assert found["errors"][0]["endpoint"] == "POST /api/profiles/:username/follow"
-    assert found["errors"][0]["count"] == 1
-    assert "profile.service.ts:42" in found["traces"][0]["sample"]
+    errors = {e["endpoint"]: e for e in found["errors"]}
+    assert errors["POST /api/profiles/:username/follow"]["count"] == 1
+    assert errors["POST /api/articles/:slug/favorite"]["sample"] == (
+        "Invalid invocation in ~/app/dist/main.js:659:70")
+    traces = {t["endpoint"]: t["sample"] for t in found["traces"]}
+    assert traces["POST /api/profiles/:username/follow"] == "/app/src/profile.service.ts:42:11"
+    assert traces["POST /api/articles/:slug/favorite"] == "~/app/dist/main.js:659:70"
 
 
 def test_render():
