@@ -39,7 +39,8 @@ def not_found(request: Request, _):
     # express default 404 page
     return HTMLResponse(
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n'
-        f"</head>\n<body>\n<pre>Cannot {request.method} {request.url.path}</pre>\n</body>\n</html>\n",
+        f"</head>\n<body>\n<pre>Cannot {request.method} {request.url.path}</pre>\n"
+        "</body>\n</html>\n",
         status_code=404,
     )
 
