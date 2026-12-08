@@ -1,0 +1,152 @@
+import argparse
+import signal
+import socket
+import sys
+import time
+
+from . import analyze, config, db, engine, report, simulate
+
+
+def wait_port(host: str, port: int, timeout: float = 15):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection((host, port), timeout=0.5):
+                return
+        except OSError:
+            time.sleep(0.2)
+    raise TimeoutError(f"{host}:{port} did not open")
+
+
+def cmd_init(cfg, conn, args):
+    db.migrate(conn)
+    print("store ready")
+
+
+def cmd_record(cfg, conn, args):
+    db.migrate(conn)
+    proc = engine.start_recorder(cfg, args.name, f"127.0.0.1:{args.port}")
+    try:
+        wait_port("127.0.0.1", args.port)
+        n = simulate.run(
+            f"http://127.0.0.1:{args.port}", cfg.old_db, cfg.reset_sql.read_text(),
+            seed=args.seed, sessions=args.sessions,
+            on_session=lambda name, sent: print(f"  {name}: {sent} requests"),
+        )
+        print(f"sent {n} requests")
+    finally:
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=30)
+
+
+def _replay_and_analyze(cfg, conn, run_id: int, by: str):
+    engine.replay(cfg, run_id)
+    summary = analyze.analyze(conn, cfg, run_id)
+    print(f"run {run_id}")
+    print(report.table(summary, by))
+    return summary
+
+
+def cmd_baseline(cfg, conn, args):
+    rec = db.recording_id(conn, args.recording)
+    run_id = db.create_run(conn, rec, ["old", "old2"], label="baseline")
+    _replay_and_analyze(cfg, conn, run_id, args.by)
+
+
+def cmd_replay(cfg, conn, args):
+    rec = db.recording_id(conn, args.recording)
+    base = db.latest_baseline(conn, rec)
+    if base is None:
+        sys.exit(f"no baseline for {args.recording}; run `parity baseline` first")
+    run_id = db.create_run(conn, rec, ["new"], label=args.label, baseline=base)
+    summary = _replay_and_analyze(cfg, conn, run_id, args.by)
+    if args.min is not None and (summary["parity"] or 0) < args.min:
+        sys.exit(1)
+
+
+def cmd_report(cfg, conn, args):
+    run = db.get_run(conn, args.run)
+    if not run["summary"]:
+        sys.exit(f"run {args.run} has no results (status {run['status']})")
+    print(report.table(run["summary"], args.by))
+
+
+def cmd_mismatches(cfg, conn, args):
+    sql = ("SELECT r.request_id, q.method, q.url, r.diffs FROM results r "
+           "JOIN requests q ON q.id = r.request_id WHERE r.run_id = %s AND r.verdict = 'mismatch'")
+    params: list = [args.run]
+    if args.endpoint:
+        sql += " AND r.endpoint = %s"
+        params.append(args.endpoint)
+    if args.group:
+        sql += " AND r.grp = %s"
+        params.append(args.group)
+    rows = conn.execute(sql + " ORDER BY r.request_id LIMIT %s", [*params, args.limit]).fetchall()
+    for row in rows:
+        print(report.mismatch_text(row))
+    if not rows:
+        print("no mismatches")
+
+
+def cmd_runs(cfg, conn, args):
+    rec = db.recording_id(conn, args.recording)
+    for r in conn.execute(
+        "SELECT id, label, sides, status, summary->>'parity' AS parity, created_at FROM runs "
+        "WHERE recording_id = %s ORDER BY id", (rec,)
+    ):
+        print(f"{r['id']:>4}  {r['status']:<8} {','.join(r['sides']):<9} "
+              f"{r['parity'] or '-':<7} {r['label']}")
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="parity")
+    p.add_argument("-c", "--config", default="parity.yaml")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("init", help="create store tables")
+
+    s = sub.add_parser("record", help="record simulated traffic against the old service")
+    s.add_argument("--name", required=True)
+    s.add_argument("--sessions", type=int, default=90)
+    s.add_argument("--seed", type=int, default=7)
+    s.add_argument("--port", type=int, default=3100)
+
+    for name, help_ in (("baseline", "replay old twice to learn noise"),
+                        ("replay", "replay against the new service and score it")):
+        s = sub.add_parser(name, help=help_)
+        s.add_argument("--recording", required=True)
+        s.add_argument("--by", choices=["endpoints", "groups"], default="endpoints")
+        if name == "replay":
+            s.add_argument("--label", default="")
+            s.add_argument("--min", type=float, help="exit 1 if parity is below this")
+
+    s = sub.add_parser("report", help="print a run's parity table")
+    s.add_argument("--run", type=int, required=True)
+    s.add_argument("--by", choices=["endpoints", "groups"], default="endpoints")
+
+    s = sub.add_parser("mismatches", help="show mismatching requests of a run")
+    s.add_argument("--run", type=int, required=True)
+    s.add_argument("--endpoint")
+    s.add_argument("--group")
+    s.add_argument("--limit", type=int, default=10)
+
+    s = sub.add_parser("runs", help="list runs of a recording")
+    s.add_argument("--recording", required=True)
+    return p
+
+
+COMMANDS = {
+    "init": cmd_init, "record": cmd_record, "baseline": cmd_baseline, "replay": cmd_replay,
+    "report": cmd_report, "mismatches": cmd_mismatches, "runs": cmd_runs,
+}
+
+
+def main(argv: list[str] | None = None):
+    args = parser().parse_args(argv)
+    cfg = config.load(args.config)
+    with db.connect(cfg.store) as conn:
+        COMMANDS[args.cmd](cfg, conn, args)
+
+
+if __name__ == "__main__":
+    main()
