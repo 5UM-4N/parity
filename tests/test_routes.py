@@ -20,7 +20,8 @@ def test_query_and_trailing_slash_ignored():
 
 
 def test_method_must_match():
-    assert R.match("DELETE", "/api/articles/a/comments/3") == "DELETE /api/articles/:slug/comments/:id"
+    got = R.match("DELETE", "/api/articles/a/comments/3")
+    assert got == "DELETE /api/articles/:slug/comments/:id"
     assert R.match("POST", "/api/articles/a/comments/3") == "POST /api/articles/a/comments/:n"
 
 

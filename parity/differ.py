@@ -45,7 +45,8 @@ class Rules:
         return any(matches(p, path) for p in self.unordered)
 
 
-def compare(old: Normalized, new: Normalized, rules: Rules = Rules()) -> list[Difference]:
+def compare(old: Normalized, new: Normalized, rules: Rules | None = None) -> list[Difference]:
+    rules = rules or Rules()
     diffs: list[Difference] = []
     if old.status != new.status:
         diffs.append(Difference(STATUS, (), old.status, new.status))
