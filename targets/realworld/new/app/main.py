@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 
 from .db import pool
 from .errors import ExpressJSON, HttpError, Unauthorized
-from .routes import articles, profiles, tags, users
+from .routes import articles, comments, favorites, profiles, tags, users
 
 
 @asynccontextmanager
@@ -18,7 +18,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(default_response_class=ExpressJSON, lifespan=lifespan, docs_url=None,
               redoc_url=None, openapi_url=None)
 
-for r in (articles.router, profiles.router, tags.router, users.router):
+for r in (articles.router, comments.router, favorites.router, profiles.router, tags.router,
+          users.router):
     app.include_router(r, prefix="/api")
 
 
