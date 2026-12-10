@@ -61,7 +61,7 @@ All endpoints are at 100% except:
 
 | Endpoint | Parity | Why |
 |---|---|---|
-| POST /api/articles/:slug/favorite | 0% (59 miss) | old returns other users' **password hashes** in `favoritedBy`; new leaves them out. 2 of the 59 are a Prisma stack trace old returns for an unknown article. |
+| POST /api/articles/:slug/favorite | 0% (59 miss) | old returns other users' **password hashes** in `favoritedBy`; new leaves them out. 5 of the 59 are a Prisma stack trace old returns for an unknown article. |
 | DELETE /api/articles/:slug/favorite | 77.3% (5 miss) | same password-hash leak |
 | GET /api/tags | 99.1% (1 miss) | tie order: tags with equal counts come back in a different order; old's query does not define one |
 
@@ -74,9 +74,9 @@ agent cannot edit that file. Accepted requests are counted separately, so they s
 
 | Endpoint | Rule | Requests | Reason |
 |---|---|---|---|
-| POST /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 57 | old leaks password hashes |
+| POST /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 54 | old leaks password hashes |
 | DELETE /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 5 | old leaks password hashes |
-| POST /api/articles/:slug/favorite | value `$` | 2 | old returns a Prisma error with server paths; new returns "article not found" (both 500) |
+| POST /api/articles/:slug/favorite | value `$` | 5 | old returns a Prisma error with server paths; new returns "article not found" (both 500) |
 | GET /api/tags | order `$.tags` | 1 | old has no tie-break for equal counts; the tag set must still match |
 
 Trade-off: the tags rule also accepts a wrong ranking in future runs, as long as the same
