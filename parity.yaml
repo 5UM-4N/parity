@@ -53,6 +53,7 @@ compare:
 
 # Differences a human has reviewed and accepted, e.g. old leaking a stack trace.
 # - {endpoint: POST /api/profiles/:username/follow, kind: type, path: "$", reason: "..."}
+# Add requests: [ids] to cover only reviewed requests (ids from `parity mismatches`).
 accept:
   - {endpoint: POST /api/articles/:slug/favorite, kind: missing, path: "$.article.favoritedBy[*].password",
      reason: "old leaks every favoriting user's password hash; new deliberately leaves it out"}
@@ -60,5 +61,5 @@ accept:
      reason: "old leaks every favoriting user's password hash; new deliberately leaves it out"}
   - {endpoint: POST /api/articles/:slug/favorite, kind: value, path: "$",
      reason: "unknown article: old returns a Prisma error with server paths and source; new returns 'article not found' (status still 500)"}
-  - {endpoint: GET /api/tags, kind: order, path: "$.tags",
-     reason: "old orders tags with equal counts arbitrarily (no tie-break in its query); the tag set must still match"}
+  - {endpoint: GET /api/tags, kind: order, path: "$.tags", requests: [198],
+     reason: "tags with equal counts: old's query has no tie-break, so Postgres picks the order; set still matches"}

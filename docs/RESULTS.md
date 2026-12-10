@@ -7,7 +7,7 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 
 | | |
 |---|---|
-| Whole API parity (final run #16) | **100%**: 1,921 exact matches + 65 accepted differences, 0 mismatches |
+| Whole API parity (final run #24) | **100%**: 1,921 exact matches + 65 accepted differences, 0 mismatches |
 | Before accept rules (run #15) | 96.7% (1,921 match, 65 mismatch); Milestone C (≥95%) met |
 | Groups at 100% | all six |
 | Agent cost to port 4 groups | **$1.34** (Claude Opus 5.5) |
@@ -19,7 +19,8 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 
 | Suite | Result |
 |---|---|
-| Python `pytest` | 88 passed, 2 skipped (end-to-end milestones, need `PARITY_E2E=1`) |
+| Python `pytest` | 88 passed, 2 skipped by default |
+| End-to-end milestones (`PARITY_E2E=1`, real old service) | 2 passed: A (old vs itself 100%), B (mutant caught on exactly the mutated endpoints) |
 | Python `ruff` | clean |
 | Go `go vet` + `go test` (recorder, replayer, store) | 17 tests passed, 0 failed |
 | Dashboard `tsc --noEmit` | clean |
@@ -36,7 +37,7 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 | 10 | Claude agent: articles | 100 | 100 | 99.1 | 89.4 | 0 | 0 | 70.6% |
 | 13 | Claude agent: favorites | 100 | 100 | 99.1 | 100 | 21.0 | 0 | 76.2% |
 | 15 | Claude agent: comments | 100 | 100 | 99.1 | 100 | 21.0 | 100 | 96.7% |
-| 16 | 4 human `accept` rules (below) | 100 | 100 | 100 | 100 | 100 | 100 | **100%** |
+| 24 | 4 human `accept` rules (below) | 100 | 100 | 100 | 100 | 100 | 100 | **100%** |
 
 Porting a group often raised others: articles fixed most of tags (tags are created by
 article writes), and favorites took articles from 89.4% to 100% (favorite counts).
@@ -67,7 +68,7 @@ All endpoints are at 100% except:
 
 All 65 were deliberate or undefined behaviour in the old service, not porting bugs.
 
-## Accepted differences (run #16)
+## Accepted differences (run #24)
 
 A human reviewed each one and added an `accept` rule with a reason to `parity.yaml`. The
 agent cannot edit that file. Accepted requests are counted separately, so they stay visible.
@@ -77,10 +78,12 @@ agent cannot edit that file. Accepted requests are counted separately, so they s
 | POST /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 54 | old leaks password hashes |
 | DELETE /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 5 | old leaks password hashes |
 | POST /api/articles/:slug/favorite | value `$` | 5 | old returns a Prisma error with server paths; new returns "article not found" (both 500) |
-| GET /api/tags | order `$.tags` | 1 | old has no tie-break for equal counts; the tag set must still match |
+| GET /api/tags | order `$.tags`, request #198 only | 1 | old has no tie-break for equal counts; the tag set must still match |
 
-Trade-off: the tags rule also accepts a wrong ranking in future runs, as long as the same
-tags come back. A stricter fix is a tie-break in the old query, which changes the old service.
+The first version of the tags rule accepted any tag order. The Milestone B test caught it:
+a mutant that reverses the tag list passed. Fix: rules can name the exact reviewed
+requests (`requests: [198]`), so a wrong ranking on any other request still fails. Tried
+first and rejected: alphabetical tie-break (3 mismatches) and newest-first (0%).
 
 ## Findings in the old service
 

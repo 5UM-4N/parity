@@ -32,14 +32,15 @@ def learn_noise(conn, baseline: int, router: Router, keep_headers: list[str]):
     return model, unstable
 
 
-def accepted(endpoint: str, d: Difference, accept: list[Accept]) -> bool:
+def accepted(endpoint: str, d: Difference, accept: list[Accept], rid: int | None = None) -> bool:
     return any(a.endpoint == endpoint and a.kind == d.kind
-               and (a.path is None or matches(a.path, d.path)) for a in accept)
+               and (a.path is None or matches(a.path, d.path))
+               and (a.requests is None or rid in a.requests) for a in accept)
 
 
 def judge(old: dict | None, new: dict | None, endpoint: str, model: NoiseModel,
           rules: Rules, keep_headers: list[str],
-          accept: list[Accept] = ()) -> tuple[str, list[Difference]]:
+          accept: list[Accept] = (), rid: int | None = None) -> tuple[str, list[Difference]]:
     if old is None or old["error"]:
         return ERROR, []
     if new is None:
@@ -50,9 +51,9 @@ def judge(old: dict | None, new: dict | None, endpoint: str, model: NoiseModel,
     diffs = model.filter(endpoint, diffs)
     if not diffs:
         return MATCH, []
-    if all(accepted(endpoint, d, accept) for d in diffs):
+    if all(accepted(endpoint, d, accept, rid) for d in diffs):
         return ACCEPTED, diffs
-    return MISMATCH, [d for d in diffs if not accepted(endpoint, d, accept)]
+    return MISMATCH, [d for d in diffs if not accepted(endpoint, d, accept, rid)]
 
 
 def analyze(conn, cfg: Config, run_id: int) -> dict:
@@ -77,7 +78,7 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
             verdict, diffs = FLAKY, []
         else:
             verdict, diffs = judge(old.get(req["id"]), new.get(req["id"]), ep, model, rules, keep,
-                                   cfg.accept)
+                                   cfg.accept, req["id"])
         rows.append((req["id"], ep, grp, verdict, [d.to_dict() for d in diffs]))
 
     db.save_results(conn, run_id, rows)

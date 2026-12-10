@@ -31,6 +31,8 @@ class Accept:
     kind: str
     reason: str
     path: str | None = None
+    # limit the rule to these recorded request ids
+    requests: list[int] | None = None
 
 
 @dataclass

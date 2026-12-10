@@ -106,6 +106,9 @@ def test_accepted_divergence():
     assert verdict == analyze.MISMATCH
     verdict, _ = analyze.judge(old, new, "GET /api/tags", NoiseModel(), Rules(), [], accept)
     assert verdict == analyze.MISMATCH
+    only = [Accept(ep, "type", "one reviewed request", path="$", requests=[7])]
+    assert analyze.judge(old, new, ep, NoiseModel(), Rules(), [], only, 7)[0] == analyze.ACCEPTED
+    assert analyze.judge(old, new, ep, NoiseModel(), Rules(), [], only, 8)[0] == analyze.MISMATCH
 
 
 def test_accepted_counts_as_parity():
