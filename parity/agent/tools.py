@@ -95,5 +95,8 @@ class Toolbox:
     def _get_mismatches(self, endpoint, limit):
         if self.last_run is None:
             raise WorkspaceError("call run_parity first")
-        eps = [endpoint] if endpoint else self.groups.get(self.group, [])
+        known = self.groups.get(self.group, [])
+        if endpoint and endpoint not in known:
+            raise WorkspaceError(f"unknown endpoint {endpoint!r}; one of {', '.join(known)}")
+        eps = [endpoint] if endpoint else known
         return self.mismatches(self.last_run, eps, max(1, min(limit, 20)))

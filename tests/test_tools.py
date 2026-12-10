@@ -64,6 +64,8 @@ def test_run_then_mismatches(box):
     assert not err and "run 7" in out and "GET /api/tags" in out and "GET /api/user" not in out
     box.call("get_mismatches", {"endpoint": "", "limit": 99})
     assert box.calls == [(7, ["GET /api/tags"], 20)]
+    out, err = box.call("get_mismatches", {"endpoint": "/api/tags", "limit": 5})
+    assert err and "one of GET /api/tags" in out
     box.call("run_parity", {"group": "tags"})
     assert [h["parity"] for h in box.history] == [0.5, 1.0]
 
