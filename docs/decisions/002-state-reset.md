@@ -19,6 +19,8 @@ session, over the simple query protocol so the multi-statement script runs in on
 ## Results
 - Reset takes 12 ms median, 15 ms p95 (200 resets, local Postgres 16); a full 1,986-request
   replay takes ~6s.
+- The script ends with `ANALYZE` so both DBs plan queries from the same statistics; without
+  it, autovacuum timing changed the tie order of GET /api/tags. Adds <1 ms.
 - Restarting identities means ids line up between old and new, so most id fields compare
   literally instead of being noise.
 - Sessions run one at a time per side, so resets never race with another session.

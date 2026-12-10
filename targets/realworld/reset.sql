@@ -33,3 +33,6 @@ INSERT INTO "_UserFollows" ("A", "B") VALUES (1, 3);  -- (followed, follower): l
 
 SELECT setval('"User_id_seq"', 3), setval('"Tag_id_seq"', 5),
        setval('"Article_id_seq"', 6), setval('"Comment_id_seq"', 3);
+
+-- Fresh stats so both DBs pick the same query plan (Prisma's tag order has no tie-break).
+ANALYZE "User", "Tag", "Article", "_ArticleToTag";

@@ -13,18 +13,30 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 | Agent cost to port 4 groups | **$1.34** (Claude Opus 5.5) |
 | Old vs itself (baseline) | 100%, 0 false alarms |
 | Full replay + diff | ~6–7 s for 1,986 requests |
-| DB reset per session | 12 ms median, 15 ms p95, 35 ms max (200 resets) |
+| DB reset per session | 12 ms median, 15 ms p95, 35 ms max (200 resets); `ANALYZE` adds <1 ms |
+| Fresh recording `ci-check2` (30 sessions, 638 requests) | 99.8% (618 match, 19 accepted, 1 mismatch) |
 
 ## Test suites
 
 | Suite | Result |
 |---|---|
-| Python `pytest` | 88 passed, 2 skipped by default |
+| Python `pytest` | 88 passed, 2 skipped by default; 90 passed with `PARITY_E2E=1` |
 | End-to-end milestones (`PARITY_E2E=1`, real old service) | 2 passed: A (old vs itself 100%), B (mutant caught on exactly the mutated endpoints) |
 | Python `ruff` | clean |
 | Go `go vet` + `go test` (recorder, replayer, store) | 17 tests passed, 0 failed |
 | Dashboard `tsc --noEmit` | clean |
 | Dashboard Playwright (mock API, Chrome) | 2 passed: recording → run → diffs; findings page |
+
+## Coverage
+
+| Code | Statements covered |
+|---|---|
+| Python `parity/` | 86% (1,387 statements) |
+| Go recorder | 87.5% |
+| Go replayer | 90.7% |
+| Go store | 66.7% |
+
+Run with `make cov`.
 
 ## Parity over time
 
@@ -84,6 +96,25 @@ The first version of the tags rule accepted any tag order. The Milestone B test 
 a mutant that reverses the tag list passed. Fix: rules can name the exact reviewed
 requests (`requests: [198]`), so a wrong ranking on any other request still fails. Tried
 first and rejected: alphabetical tie-break (3 mismatches) and newest-first (0%).
+
+## Second recording: tag order was not repeatable
+
+A fresh 30-session recording (`ci-check`) scored 94.0%: GET /api/tags was 0%. All other
+endpoints were 100%. The tag set always matched; only the order of tied tags differed.
+
+Cause: Prisma's query orders by count only. For equal counts, the order depends on the
+query plan, and the plan depends on table statistics. Autovacuum refreshes those at random
+moments, sometimes while the DB is full of session data. Same query, same rows, different
+plan, different tie order.
+
+Fix: `reset.sql` ends with `ANALYZE` on the four tables, so both DBs always plan from the
+same statistics (<1 ms per reset). Result on a new recording (`ci-check2`): tags 97.4%,
+overall 99.8%; rw1 stays at 100%. The one remaining mismatch comes from ties created
+mid-session by writes, where the old service's order is still not defined. CI therefore
+gates fresh recordings at 98%, not 100%.
+
+Also tried and rejected: copying Prisma's exact SQL into the new service (tags got worse:
+18.3% on rw1), and forcing a generic or custom plan (no change).
 
 ## Findings in the old service
 

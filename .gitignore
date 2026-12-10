@@ -14,3 +14,4 @@ coverage.out
 .parity/
 .terraform/
 *.tfstate*
+.coverage

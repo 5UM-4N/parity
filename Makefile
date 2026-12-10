@@ -2,7 +2,7 @@ PG_URL ?= postgresql://postgres@localhost:5432
 REDIS_URL ?= redis://localhost:6379
 export PG_URL REDIS_URL
 
-.PHONY: setup test lint go-test old api worker
+.PHONY: setup test cov lint go-test old api worker
 
 setup:
 	uv sync --all-extras
@@ -12,6 +12,10 @@ setup:
 
 test: go-test
 	PARITY_TEST_PG=$(PG_URL) uv run --all-extras pytest -q
+
+cov:
+	PARITY_TEST_PG=$(PG_URL) uv run --all-extras pytest -q --cov=parity --cov-report=term
+	cd engine && go test -cover ./...
 
 go-test:
 	cd engine && go test ./...

@@ -23,7 +23,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen --all-extras
       - run: uv run ruff check parity tests
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov=parity --cov-report=term
 
   go:
     runs-on: ubuntu-latest
@@ -56,3 +56,38 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+
+  parity:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 20
+    env:
+      PG_URL: postgresql://postgres@localhost:5432
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y postgresql-client
+      - run: uv sync --frozen --all-extras
+      - run: ./scripts/fetch-target.sh
+      - run: ./scripts/setup-db.sh
+      - run: uv run parity init
+      - run: ./scripts/run-old.sh > old.log 2>&1 &
+      - run: timeout 120 bash -c 'until curl -sf localhost:3101/api/tags; do sleep 2; done'
+      - run: uv run parity record --name ci --sessions 30
+      - run: uv run parity baseline --recording ci
+      # tie order of GET /api/tags is not deterministic in the old service, so allow a small gap
+      - run: uv run parity replay --recording ci --start --min 0.98
+      - run: PARITY_E2E=1 uv run pytest -q tests/e2e
