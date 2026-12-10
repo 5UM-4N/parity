@@ -7,8 +7,9 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 
 | | |
 |---|---|
-| Whole API parity (final run #15) | **96.7%** (1,921 match, 65 mismatch) — Milestone C (≥95%) met |
-| Groups at 100% | users, profiles, articles, comments |
+| Whole API parity (final run #16) | **100%**: 1,921 exact matches + 65 accepted differences, 0 mismatches |
+| Before accept rules (run #15) | 96.7% (1,921 match, 65 mismatch); Milestone C (≥95%) met |
+| Groups at 100% | all six |
 | Agent cost to port 4 groups | **$1.34** (Claude Opus 5.5) |
 | Old vs itself (baseline) | 100%, 0 false alarms |
 | Full replay + diff | ~6–7 s for 1,986 requests |
@@ -34,7 +35,8 @@ Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Pri
 | 8 | Claude agent: tags | 100 | 100 | 92.2 | 0 | 0 | 0 | 30.1% |
 | 10 | Claude agent: articles | 100 | 100 | 99.1 | 89.4 | 0 | 0 | 70.6% |
 | 13 | Claude agent: favorites | 100 | 100 | 99.1 | 100 | 21.0 | 0 | 76.2% |
-| 15 | Claude agent: comments | 100 | 100 | 99.1 | 100 | 21.0 | 100 | **96.7%** |
+| 15 | Claude agent: comments | 100 | 100 | 99.1 | 100 | 21.0 | 100 | 96.7% |
+| 16 | 4 human `accept` rules (below) | 100 | 100 | 100 | 100 | 100 | 100 | **100%** |
 
 Porting a group often raised others: articles fixed most of tags (tags are created by
 article writes), and favorites took articles from 89.4% to 100% (favorite counts).
@@ -63,9 +65,22 @@ All endpoints are at 100% except:
 | DELETE /api/articles/:slug/favorite | 77.3% (5 miss) | same password-hash leak |
 | GET /api/tags | 99.1% (1 miss) | tie order: tags with equal counts come back in a different order; old's query does not define one |
 
-All 65 remaining mismatches are deliberate or undefined behaviour in the old service, not
-porting bugs. Marking them as `accept` rules in `parity.yaml` (human decision, with a
-reason) would take the measured parity to 100%.
+All 65 were deliberate or undefined behaviour in the old service, not porting bugs.
+
+## Accepted differences (run #16)
+
+A human reviewed each one and added an `accept` rule with a reason to `parity.yaml`. The
+agent cannot edit that file. Accepted requests are counted separately, so they stay visible.
+
+| Endpoint | Rule | Requests | Reason |
+|---|---|---|---|
+| POST /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 57 | old leaks password hashes |
+| DELETE /api/articles/:slug/favorite | missing `$.article.favoritedBy[*].password` | 5 | old leaks password hashes |
+| POST /api/articles/:slug/favorite | value `$` | 2 | old returns a Prisma error with server paths; new returns "article not found" (both 500) |
+| GET /api/tags | order `$.tags` | 1 | old has no tie-break for equal counts; the tag set must still match |
+
+Trade-off: the tags rule also accepts a wrong ranking in future runs, as long as the same
+tags come back. A stricter fix is a tie-break in the old query, which changes the old service.
 
 ## Findings in the old service
 

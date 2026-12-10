@@ -40,7 +40,7 @@ record (Go proxy) → replay old twice (learn noise) → port (Claude agent)
 | Full replay + diff | ~7 s per run |
 | Hand-ported `users` + `profiles` | 100% on both groups |
 | Claude agent ports tags, articles, favorites, comments | **$1.34** total |
-| Whole API today | **96.7%**; every remaining mismatch is a security leak or undefined order in the old service |
+| Whole API today | **100%**: 1,921 exact matches + 65 reviewed, accepted differences (old-service leaks and undefined order) |
 | Local 8B model (free) | 0%, and it claimed 100%; Parity measured 0% anyway |
 
 Full numbers: [docs/RESULTS.md](docs/RESULTS.md).
