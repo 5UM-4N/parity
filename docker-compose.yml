@@ -35,6 +35,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres@db:5432/realworld_old
       JWT_SECRET: parity-secret
+    ports: ["3101:3101"]
 
   api:
     build: { context: ., dockerfile: docker/parity.Dockerfile }

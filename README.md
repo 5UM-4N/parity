@@ -6,9 +6,19 @@ AI can rewrite a service in another language in minutes. Nobody can trust the re
 Parity records real traffic from the old service, lets an agent write the new one,
 replays the same traffic against both, and loops until every response matches.
 
-```
-record (Go proxy) → replay old twice (learn noise) → port (Claude agent)
-      → replay new (Go) → diff (Python) → fix → repeat → 100%
+```mermaid
+flowchart LR
+  U[simulated users] --> R[Go recorder proxy]
+  R --> O[old service<br/>Express + Prisma]
+  R --> S[(Postgres<br/>recordings + results)]
+  S --> P[Go replayer]
+  P -->|reset DB, replay sessions| O
+  P -->|reset DB, replay sessions| N[new service<br/>FastAPI]
+  P --> D[Python diff + learned noise]
+  D --> V{verdict per request}
+  V -->|mismatches| A[Claude agent]
+  A -->|writes code| N
+  V --> W[dashboard]
 ```
 
 **First target:** RealWorld "Conduit" API, Express + Prisma (Node.js) → FastAPI (Python).
@@ -30,17 +40,19 @@ record (Go proxy) → replay old twice (learn noise) → port (Claude agent)
    write new code, run the replay and read diffs. Writes that contain recorded test data
    are rejected, so it can't fake a match.
 
-## Results so far
+## Results
 
-| | |
+| Metric | Result |
 |---|---|
-| Recording | 1,986 requests from seeded user sessions |
-| Old vs itself (Milestone A) | **100%**, 0 false alarms |
-| Deliberately broken copy (Milestone B) | exactly the mutated endpoints flagged |
-| Full replay + diff | ~7 s per run |
-| Hand-ported `users` + `profiles` | 100% on both groups |
-| Claude agent ports tags, articles, favorites, comments | **$1.34** total |
-| Whole API today | **100%**: 1,921 exact matches + 65 reviewed, accepted differences (old-service leaks and undefined order) |
+| Recording | 90 seeded user sessions, 1,986 requests, 19 endpoints |
+| Final parity | **100%**: 1,921 exact matches + 65 reviewed, accepted differences (old-service leaks and undefined order) |
+| Before accept rules | 96.7%, no mismatches caused by porting bugs |
+| New recording, never seen by the agent | 99.8% (1 tie-order mismatch in 638 requests) |
+| False alarms, old vs itself (Milestone A) | **0** of 1,986 |
+| Deliberately broken copy (Milestone B) | 4 of 4 mutated endpoints caught, nothing else flagged |
+| Agent cost, 4 groups (Claude Opus 5.5) | **$1.34** total, 37 steps, ~6 min |
+| Per group: tags / articles / favorites / comments | $0.20 / $0.61 / $0.26 / $0.27 |
+| Replay + diff speed | ~300 requests/s (1,986 in ~6.5 s, DB reset per session 12 ms) |
 | Local 8B model (free) | 0%, and it claimed 100%; Parity measured 0% anyway |
 
 Full numbers: [docs/RESULTS.md](docs/RESULTS.md).
@@ -81,8 +93,13 @@ ant auth login   # or set ANTHROPIC_API_KEY
 uv run parity agent --recording rw1 --group tags --max-usd 5
 ```
 
-`docker compose up` runs the whole stack; `infra/aws` puts it on one EC2 host. Neither has
-been tried yet.
+`docker compose up` runs the whole stack. A CI job builds the old service with it and runs the
+official RealWorld API tests against it (not yet run: needs Docker). `infra/aws` puts it on
+one EC2 host; not applied yet.
+
+Tests: `make test` (Python + Go), `make cov` (coverage: Python 86%, Go recorder 87.5%,
+replayer 90.7%), `PARITY_E2E=1 uv run pytest tests/e2e` (milestones against the real old
+service).
 
 ## Layout
 
@@ -92,7 +109,8 @@ been tried yet.
 | `parity/` | Python: diff, noise, analysis, CLI, agent, API |
 | `dashboard/` | Next.js: runs, parity per endpoint, trend, diff viewer |
 | `targets/realworld/` | old app (fetched), new port, reset script |
-| `docs/decisions/` | why noise is learned, how state is reset, how the agent is fenced |
+| `docs/decisions/` | why noise is learned, how state is reset, how the agent is fenced, why traces are JSONL |
+| `docs/DESIGN.md` | problem, definitions, architecture, trust model |
 
 ## Stack
 
