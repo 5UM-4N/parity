@@ -109,7 +109,12 @@ def cmd_agent(cfg, conn, args):
     unknown = set(groups) - set(cfg.groups)
     if unknown:
         sys.exit(f"unknown group(s): {', '.join(sorted(unknown))}")
-    outcomes = port(cfg, conn, args.recording, groups, ClaudeLLM(effort=args.effort),
+    if args.local:
+        from .agent.ollama import OllamaLLM
+        llm = OllamaLLM(args.local, think=args.think)
+    else:
+        llm = ClaudeLLM(effort=args.effort)
+    outcomes = port(cfg, conn, args.recording, groups, llm,
                     max_usd=args.max_usd, max_steps=args.max_steps)
     for o in outcomes:
         print(f"{o.group:<10} {o.status:<9} {report.pct(o.parity)}  runs {o.runs}")
@@ -160,6 +165,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--max-usd", type=float, default=10.0)
     s.add_argument("--max-steps", type=int, default=150)
     s.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], default="high")
+    s.add_argument("--local", metavar="MODEL", help="local Ollama model, e.g. qwen3:8b (free)")
+    s.add_argument("--think", action="store_true", help="let the local model think first (slower)")
 
     s = sub.add_parser("runs", help="list runs of a recording")
     s.add_argument("--recording", required=True)

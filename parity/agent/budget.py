@@ -20,7 +20,7 @@ class Budget:
     steps: int = 0
 
     def charge(self, usage) -> float:
-        inp, out, write, read = PRICES[self.model]
+        inp, out, write, read = PRICES.get(self.model, (0, 0, 0, 0))
         cost = (
             usage.input_tokens * inp
             + usage.output_tokens * out

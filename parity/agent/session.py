@@ -39,7 +39,7 @@ def toolbox(cfg: Config, conn, recording: str, service: Service) -> Toolbox:
 def port(cfg: Config, conn, recording: str, groups: list[str], llm, max_usd: float,
          max_steps: int, target: float = 1.0, log=print) -> list[Outcome]:
     trace = Trace(cfg.root / ".parity" / "traces" / f"agent-{int(time.time())}.jsonl")
-    budget = Budget(MODEL, max_usd=max_usd, max_steps=max_steps)
+    budget = Budget(getattr(llm, "model", MODEL), max_usd=max_usd, max_steps=max_steps)
     outcomes = []
     with Service(cfg) as service:
         box = toolbox(cfg, conn, recording, service)
