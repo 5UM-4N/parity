@@ -53,7 +53,7 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [ ] Langfuse tracing: tokens, cost, latency per step — local JSONL traces for now (`.parity/traces/`)
 - [x] Save each iteration's parity % → chart later
 - [x] `FINDINGS.md` generator: accepted differences + suspected old-service bugs
-- [ ] **Milestone C:** ≥95% parity on the full API — needs a paid run with the real model
+- [x] **Milestone C:** ≥95% parity on the full API — 96.7% (docs/RESULTS.md)
 - [x] Write `docs/decisions/003-agent-loop.md`
 
 ## Week 7 — Product

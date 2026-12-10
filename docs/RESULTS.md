@@ -1,0 +1,86 @@
+# Results
+
+All numbers measured on 2026-12-11 on a MacBook (Apple M5, 16 GB), Postgres 16 local.
+Recording `rw1`: 90 sessions, 1,986 requests against the RealWorld Express + Prisma API.
+
+## Headline
+
+| | |
+|---|---|
+| Whole API parity (final run #15) | **96.7%** (1,921 match, 65 mismatch) — Milestone C (≥95%) met |
+| Groups at 100% | users, profiles, articles, comments |
+| Agent cost to port 4 groups | **$1.34** (Claude Opus 5.5) |
+| Old vs itself (baseline) | 100%, 0 false alarms |
+| Full replay + diff | ~6–7 s for 1,986 requests |
+| DB reset per session | 12 ms median, 15 ms p95, 35 ms max (200 resets) |
+
+## Test suites
+
+| Suite | Result |
+|---|---|
+| Python `pytest` | 88 passed, 2 skipped (end-to-end milestones, need `PARITY_E2E=1`) |
+| Python `ruff` | clean |
+| Go `go vet` + `go test` (recorder, replayer, store) | 17 tests passed, 0 failed |
+| Dashboard `tsc --noEmit` | clean |
+| Dashboard Playwright (mock API, Chrome) | 2 passed: recording → run → diffs; findings page |
+
+## Parity over time
+
+| Run | What changed | users | profiles | tags | articles | favorites | comments | Overall |
+|---|---|---|---|---|---|---|---|---|
+| 1 | baseline (old vs old) | 100 | 100 | 100 | 100 | 100 | 100 | 100% |
+| 2 | hand-ported users + profiles | 100 | 100 | 0 | 0 | 0 | 0 | 24.8% |
+| 3–6 | local model qwen3:8b on tags (2 tries) | 100 | 100 | 0 | 0 | 0 | 0 | 24.8% |
+| 8 | Claude agent: tags | 100 | 100 | 92.2 | 0 | 0 | 0 | 30.1% |
+| 10 | Claude agent: articles | 100 | 100 | 99.1 | 89.4 | 0 | 0 | 70.6% |
+| 13 | Claude agent: favorites | 100 | 100 | 99.1 | 100 | 21.0 | 0 | 76.2% |
+| 15 | Claude agent: comments | 100 | 100 | 99.1 | 100 | 21.0 | 100 | **96.7%** |
+
+Porting a group often raised others: articles fixed most of tags (tags are created by
+article writes), and favorites took articles from 89.4% to 100% (favorite counts).
+
+## Agent runs
+
+| Model | Group | Result | Cost | Steps | Time |
+|---|---|---|---|---|---|
+| qwen3:8b (local, free) | tags | 0% — broken code, claimed "100% match" | $0 | 14 | 2 min |
+| qwen3:8b + thinking | tags | 0% — stopped after "I'll fix it now" | $0 | 6 | 5 min |
+| Claude Opus 5.5 | tags | 92.2% | $0.20 | 8 | 1 min |
+| Claude Opus 5.5 | articles | 89.4% (4/6 endpoints 100%) | $0.61 | 13 | 3 min |
+| Claude Opus 5.5 | favorites | 21.0% (security leaks left out on purpose) | $0.26 | 9 | 1 min |
+| Claude Opus 5.5 | comments | 100% | $0.27 | 7 | 1 min |
+
+Every agent write passed the anti-cheat guard (no recorded test values in code). The local
+model's false "100%" claim had no effect: Parity reports only the number it measures.
+
+## Final run, per endpoint (run #15)
+
+All endpoints are at 100% except:
+
+| Endpoint | Parity | Why |
+|---|---|---|
+| POST /api/articles/:slug/favorite | 0% (59 miss) | old returns other users' **password hashes** in `favoritedBy`; new leaves them out. 2 of the 59 are a Prisma stack trace old returns for an unknown article. |
+| DELETE /api/articles/:slug/favorite | 77.3% (5 miss) | same password-hash leak |
+| GET /api/tags | 99.1% (1 miss) | tie order: tags with equal counts come back in a different order; old's query does not define one |
+
+All 65 remaining mismatches are deliberate or undefined behaviour in the old service, not
+porting bugs. Marking them as `accept` rules in `parity.yaml` (human decision, with a
+reason) would take the measured parity to 100%.
+
+## Findings in the old service
+
+- favorite/unfavorite responses expose other users' password hashes and emails (78 responses)
+- Prisma errors with server file paths and source returned to clients as 500s
+- raw JavaScript error messages echoed for bad request bodies
+- tag list order undefined when counts tie
+
+## Bugs found in Parity itself
+
+- `get_mismatches` returned "no mismatches" for an unknown endpoint name instead of an
+  error — found when the local model used `/api/tags` instead of `GET /api/tags`. Fixed.
+
+## Raw data
+
+Logs and traces (not committed, `.parity/` is gitignored):
+- `.parity/agent-*-claude.log`, `.parity/agent-tags*.log` — agent run output
+- `.parity/traces/agent-*.jsonl` — every model call and tool call with cost

@@ -39,8 +39,11 @@ record (Go proxy) → replay old twice (learn noise) → port (Claude agent)
 | Deliberately broken copy (Milestone B) | exactly the mutated endpoints flagged |
 | Full replay + diff | ~7 s per run |
 | Hand-ported `users` + `profiles` | 100% on both groups |
-| Whole API today | 24.8% (articles, comments, favorites, tags not ported yet) |
-| Agent | tested end to end with a scripted model; real model run pending |
+| Claude agent ports tags, articles, favorites, comments | **$1.34** total |
+| Whole API today | **96.7%**; every remaining mismatch is a security leak or undefined order in the old service |
+| Local 8B model (free) | 0%, and it claimed 100%; Parity measured 0% anyway |
+
+Full numbers: [docs/RESULTS.md](docs/RESULTS.md).
 
 What the recording revealed about the **old** service ([FINDINGS.md](FINDINGS.md),
 [docs/OLD-SERVICE-NOTES.md](docs/OLD-SERVICE-NOTES.md)):
@@ -71,7 +74,7 @@ make worker
 cd dashboard && npm install && npm run dev        # :3200
 ```
 
-Agent (spends API credits):
+Agent (spends API credits; `--local qwen3:8b` runs free on Ollama):
 
 ```
 ant auth login   # or set ANTHROPIC_API_KEY
