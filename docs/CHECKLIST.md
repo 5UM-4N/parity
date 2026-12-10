@@ -70,9 +70,9 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [ ] Terraform: ECS Fargate, RDS Postgres, ElastiCache Redis (or Redis in a container), S3 for recordings — single EC2 + compose written in `infra/aws`, not applied
 - [ ] Deployed demo URL (read-only results are fine; agent runs locally to control cost)
 - [x] README: problem, diagram, numbers table (see PLAN §8), how to run
-- [ ] 2-minute demo video
-- [ ] Blog post / LinkedIn post: "What I learned making an AI prove its own port"
-- [ ] Pin repo on GitHub, add to CV
+- [ ] 2-minute demo video — script in docs/DEMO-SCRIPT.md; recording is yours
+- [x] Blog post / LinkedIn post: "What I learned making an AI prove its own port" — draft in docs/POST.md
+- [ ] Pin repo on GitHub, add to CV — CV entry updated; pinning is yours
 
 ## Learning alongside (Track A)
 - [ ] Postgres: indexes, EXPLAIN, transactions, template DBs
