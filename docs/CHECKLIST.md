@@ -4,7 +4,7 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 
 ## Week 1 — Foundation
 - [ ] Read Diffy blog + README, GoReplay README, Keploy docs (see REFERENCES)
-- [ ] Write `docs/DESIGN.md` (1–2 pages): problem, parity definition, architecture, non-goals
+- [x] Write `docs/DESIGN.md` (1–2 pages): problem, parity definition, architecture, non-goals
 - [x] Add target as git submodule: `gothinkster/node-express-realworld-example-app` (TS + Express + Prisma + Postgres), pin a commit — done as a pinned clone in `scripts/fetch-target.sh` instead
 - [ ] `targets/realworld/old/` runs with `docker compose up` (app + its DB)
 - [ ] Run the RealWorld Postman/Newman collection against it — all green
@@ -36,7 +36,7 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 ## Week 4 — State
 - [ ] Seed DB → save as Postgres template database — replaced by truncate + reseed (decisions/002)
 - [x] Before each session: clone template for old and new (fast `CREATE DATABASE ... TEMPLATE`) — reset script runs per session instead
-- [ ] Measure reset time; keep it under ~200 ms per session
+- [x] Measure reset time; keep it under ~200 ms per session
 - [x] Value mapping for ids/slugs reused later in a chain (only if needed)
 - [x] Auth: same JWT secret; normalise token fields
 - [x] **Hand-port** `users` + `profiles` endpoints to FastAPI yourself — no AI
@@ -61,8 +61,8 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [x] Redis + RQ worker runs record/replay/agent jobs
 - [x] Next.js dashboard: runs list, parity % per endpoint, parity-over-iterations chart
 - [x] Side-by-side diff viewer (request, old response, new response, highlighted fields)
-- [ ] Findings page
-- [ ] Playwright test for the main page
+- [x] Findings page
+- [x] Playwright test for the main page
 
 ## Week 8 — Ship
 - [ ] Test coverage: Go `go test`, Python `pytest` (unit + integration with real Postgres in Docker)
