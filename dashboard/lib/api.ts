@@ -34,6 +34,12 @@ export type Run = Omit<RunRow, "parity"> & { recording_id: number; summary: Summ
 
 export type Diff = { kind: string; path: string; old: unknown; new: unknown };
 
+export type Findings = {
+  leaks: { endpoint: string; path: string; count: number }[];
+  errors: { endpoint: string; count: number; sample: string }[];
+  traces: { endpoint: string; sample: string }[];
+};
+
 export type Mismatch = { request_id: number; method: string; url: string; diffs: Diff[] };
 
 async function get<T>(path: string): Promise<T> {
@@ -45,6 +51,7 @@ async function get<T>(path: string): Promise<T> {
 export const api = {
   recordings: () => get<Recording[]>("/api/recordings"),
   runs: (name: string) => get<RunRow[]>(`/api/recordings/${encodeURIComponent(name)}/runs`),
+  findings: (name: string) => get<Findings>(`/api/recordings/${encodeURIComponent(name)}/findings`),
   run: (id: number) => get<Run>(`/api/runs/${id}`),
   mismatches: (id: number, endpoint: string, limit = 20) =>
     get<Mismatch[]>(`/api/runs/${id}/mismatches?endpoint=${encodeURIComponent(endpoint)}&limit=${limit}`),

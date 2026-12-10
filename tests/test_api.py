@@ -58,6 +58,20 @@ def test_replay_enqueues(conn, pg_url):
     assert db.get_run(conn, res.json()["run"])["label"] == "x"
 
 
+def test_findings(conn, pg_url):
+    rec = db.create_recording(conn, "r1", "realworld")
+    conn.execute(
+        "INSERT INTO requests (recording_id, session, seq, method, url, status, resp_body) "
+        "VALUES (%s, 's1', 0, 'POST', '/api/articles/a/favorite', 200, %s)",
+        (rec, b'{"article": {"author": {"password": "$2a$10$x"}}}'),
+    )
+    client = TestClient(create_app(pg_url, endpoints=["POST /api/articles/:slug/favorite"]))
+    found = client.get("/api/recordings/r1/findings").json()
+    assert found["leaks"] == [{"endpoint": "POST /api/articles/:slug/favorite",
+                               "path": "$.article.author.password", "count": 1}]
+    assert client.get("/api/recordings/nope/findings").status_code == 404
+
+
 def test_replay_without_queue(client, conn):
     seed(conn)
     assert client.post("/api/recordings/r1/replays", json={}).status_code == 503

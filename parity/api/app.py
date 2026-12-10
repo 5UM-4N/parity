@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
-from .. import config, db
+from .. import config, db, findings
 from . import jobs
 
 
@@ -13,7 +13,7 @@ class ReplayIn(BaseModel):
     start: bool = True
 
 
-def create_app(store: str, enqueue=None) -> FastAPI:
+def create_app(store: str, enqueue=None, endpoints: list[str] | None = None) -> FastAPI:
     app = FastAPI(title="parity")
 
     def conn() -> Iterator:
@@ -53,6 +53,10 @@ def create_app(store: str, enqueue=None) -> FastAPI:
                    group: str | None = None, limit: int = Query(20, ge=1, le=200)):
         return db.mismatches(c, r["id"], [endpoint] if endpoint else None, group, limit)
 
+    @app.get("/api/recordings/{name}/findings")
+    def get_findings(rec: int = Depends(recording), c=Depends(conn)):
+        return findings.scan_recording(c, endpoints or [], rec)
+
     @app.post("/api/recordings/{name}/replays", status_code=202)
     def replay(body: ReplayIn, rec: int = Depends(recording), c=Depends(conn)):
         if enqueue is None:
@@ -72,9 +76,10 @@ def default() -> FastAPI:
     from rq import Queue
 
     path = os.environ.get("PARITY_CONFIG", "parity.yaml")
+    cfg = config.load(path)
     queue = Queue("parity", connection=Redis.from_url(os.environ.get("REDIS_URL", "redis://")))
 
     def enqueue(run_id: int, start: bool):
         queue.enqueue(jobs.replay, path, run_id, start, job_timeout=1800)
 
-    return create_app(config.load(path).store, enqueue)
+    return create_app(cfg.store, enqueue, cfg.endpoints)

@@ -79,12 +79,16 @@ def render(name: str, found: dict, baseline: dict | None, candidate: dict | None
     return "\n".join(out) + "\n"
 
 
-def build(conn, cfg, recording: str) -> str:
-    rec = db.recording_id(conn, recording)
+def scan_recording(conn, endpoints: list[str], rec: int) -> dict:
     rows = conn.execute(
         "SELECT method, url, status, resp_body FROM requests WHERE recording_id = %s", (rec,)
     ).fetchall()
-    found = scan(rows, Router(cfg.endpoints))
+    return scan(rows, Router(endpoints))
+
+
+def build(conn, cfg, recording: str) -> str:
+    rec = db.recording_id(conn, recording)
+    found = scan_recording(conn, cfg.endpoints, rec)
     base_id = db.latest_baseline(conn, rec)
     baseline = db.get_run(conn, base_id)["summary"] if base_id else None
     cand = conn.execute(

@@ -13,6 +13,7 @@ export default async function Recording({ params }: { params: Promise<{ name: st
     <>
       <h1>{name}</h1>
       <p className="muted">{runs.length} runs. Baselines replay old twice to learn noise; the rest replay new.</p>
+      <p><Link href={`/recordings/${encodeURIComponent(name)}/findings`}>Findings in the old service →</Link></p>
       <ReplayButton recording={name} />
       <h2>Parity over runs</h2>
       <ParityChart runs={runs} />
