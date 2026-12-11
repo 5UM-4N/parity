@@ -32,29 +32,29 @@ def table(summary: dict, by: str = "endpoints") -> str:
     return "\n".join(lines)
 
 
-def markdown_table(summary: dict, by: str = "endpoints") -> str:
+def markdown(summary: dict, by: str = "endpoints") -> str:
     rows = summary.get(by, {})
     lines = [
         "| name | parity | match | acc | miss | flaky | err |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, c in rows.items():
+        p = "n/a" if c["parity"] is None else f"{c['parity'] * 100:.1f}%"
         lines.append(
-            f"| `{name}` | {pct(c['parity']).strip()} | {c.get('match', 0)} | "
-            f"{c.get('accepted', 0)} | {c.get('mismatch', 0)} | "
-            f"{c.get('flaky', 0)} | {c.get('error', 0)} |"
+            f"| `{name}` | {p} | {c.get('match', 0)} | {c.get('accepted', 0)} | "
+            f"{c.get('mismatch', 0)} | {c.get('flaky', 0)} | {c.get('error', 0)} |"
         )
     t = summary.get("totals", {})
+    overall = "n/a" if summary.get("parity") is None else f"{summary['parity'] * 100:.1f}%"
     lines.append(
-        f"\n**overall** {pct(summary.get('parity')).strip()} "
+        f"\n**Overall: {overall}** "
         f"({t.get('match', 0)} match, {t.get('accepted', 0)} accepted, "
-        f"{t.get('mismatch', 0)} mismatch, "
-        f"{t.get('flaky', 0)} flaky, {t.get('error', 0)} error)"
+        f"{t.get('mismatch', 0)} mismatch, {t.get('flaky', 0)} flaky, {t.get('error', 0)} error)"
     )
     return "\n".join(lines)
 
 
-def json_report(summary: dict) -> str:
+def to_json(summary: dict) -> str:
     return json.dumps(summary, indent=2)
 
 
