@@ -18,8 +18,11 @@ def to_norm(row: dict, keep_headers: list[str]):
 def learn_noise(conn, baseline: int, router: Router, keep_headers: list[str]):
     model = NoiseModel()
     unstable: set[int] = set()
+    run = db.get_run(conn, baseline)
+    if "old2" not in run["sides"]:
+        return model, unstable
     old, old2 = db.replays(conn, baseline, "old"), db.replays(conn, baseline, "old2")
-    rec = db.get_run(conn, baseline)["recording_id"]
+    rec = run["recording_id"]
     urls = {r["id"]: (r["method"], r["url"], bytes(r["body"])) for r in db.requests(conn, rec)}
     for rid, a in old.items():
         b = old2.get(rid)
@@ -59,6 +62,9 @@ def judge(old: dict | None, new: dict | None, endpoint: str, model: NoiseModel,
 def analyze(conn, cfg: Config, run_id: int) -> dict:
     run = db.get_run(conn, run_id)
     baseline = run_id if "old2" in run["sides"] else run["baseline_run"]
+    # a live shadow run without a second old copy is scored without noise learning
+    if baseline is None and "old" in run["sides"]:
+        baseline = run_id
     if baseline is None:
         raise ValueError(f"run {run_id} has no old/old2 baseline to learn noise from")
 
@@ -72,6 +78,9 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
     new = db.replays(conn, run_id, "new" if "new" in run["sides"] else "old2")
     rows = []
     for req in db.requests(conn, run["recording_id"]):
+        # a shadow run leaves requests it did not mirror (e.g. writes) without replays
+        if req["id"] not in old and req["id"] not in new:
+            continue
         ep = router.match(req["method"], req["url"], bytes(req["body"]))
         grp = cfg.group_of(ep) or "other"
         if req["id"] in unstable:

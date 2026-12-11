@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -17,12 +19,29 @@ import (
 	"github.com/ThiruvarankanM/parity/engine/internal/wire"
 )
 
+type targetFlags []recorder.Target
+
+func (t *targetFlags) String() string { return fmt.Sprint(*t) }
+
+func (t *targetFlags) Set(v string) error {
+	name, u, ok := strings.Cut(v, "=")
+	if !ok {
+		return fmt.Errorf("want name=url, got %q", v)
+	}
+	*t = append(*t, recorder.Target{Name: name, URL: u})
+	return nil
+}
+
 func main() {
 	listen := flag.String("listen", ":3100", "address to listen on")
 	target := flag.String("target", "http://localhost:3101", "service to record")
 	storeURL := flag.String("store", os.Getenv("PARITY_STORE"), "parity store postgres url")
 	name := flag.String("recording", "", "recording name")
 	targetName := flag.String("target-name", "realworld", "target label")
+	shadowRun := flag.Int64("shadow-run", 0, "run id to save shadow answers in")
+	shadowWrites := flag.Bool("shadow-writes", false, "mirror writes too, not only GET/HEAD/OPTIONS")
+	var shadows targetFlags
+	flag.Var(&shadows, "shadow", "name=url of a service to mirror live requests to (repeatable)")
 	maxBody := flag.Int64("max-body", 1<<20, "skip exchanges with bodies larger than this")
 	flag.Parse()
 
@@ -46,6 +65,11 @@ func main() {
 	}
 
 	sink := recorder.NewStoreSink(st, rec, 1024)
+	if *shadowRun != 0 {
+		sink.Shadow = recorder.NewShadow(*shadowRun, shadows, st)
+		sink.Shadow.Writes = *shadowWrites
+		log.Printf("shadowing to %v as run %d", shadows, *shadowRun)
+	}
 	srv := &http.Server{Addr: *listen, Handler: recorder.New(u, sink, *maxBody),
 		Protocols: wire.ServerProtocols()}
 

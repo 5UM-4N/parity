@@ -54,6 +54,30 @@ def _record(cfg, args):
         proc.wait(timeout=30)
 
 
+def cmd_shadow(cfg, conn, args):
+    db.migrate(conn)
+    if conn.execute("SELECT 1 FROM recordings WHERE name = %s", (args.name,)).fetchone():
+        sys.exit(f"recording {args.name} exists; pick a new --name")
+    rec = db.create_recording(conn, args.name, cfg.target)
+    sides = ["old", "old2", "new"] if args.old2 else ["old", "new"]
+    run_id = db.create_run(conn, rec, sides, label="shadow")
+    extra = ["-shadow-run", str(run_id), "-shadow", f"new={cfg.new_url}"]
+    if args.old2:
+        extra += ["-shadow", f"old2={args.old2}"]
+    if args.writes:
+        extra.append("-shadow-writes")
+    proc = engine.start_recorder(cfg, args.name, f"{args.host}:{args.port}", extra)
+    print(f"shadowing on {args.host}:{args.port}: old {cfg.old_url} answers, new {cfg.new_url} "
+          f"is compared (run {run_id}). Ctrl-C to stop and score.")
+    try:
+        proc.wait()
+    except KeyboardInterrupt:
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=60)
+    summary = analyze.analyze(conn, cfg, run_id)
+    print(report.table(summary, args.by))
+
+
 def _redact(conn, rules: dict, rec: int):
     print(f"redacted {redact.recording(conn, rec, redact.Redactor(rules or {}))} requests")
 
@@ -190,6 +214,15 @@ def parser() -> argparse.ArgumentParser:
             s.add_argument("--min", type=float, help="exit 1 if parity is below this")
             s.add_argument("--start", action="store_true", help="start the new service from config")
 
+    s = sub.add_parser("shadow", help="proxy live traffic to old and compare new on the side")
+    s.add_argument("--name", required=True, help="recording to save live traffic in")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=3100)
+    s.add_argument("--old2", help="url of a second old instance, to learn noise")
+    s.add_argument("--writes", action="store_true",
+                   help="mirror writes too (only when new has its own data)")
+    s.add_argument("--by", choices=["endpoints", "groups"], default="endpoints")
+
     s = sub.add_parser("report", help="print a run's parity table")
     s.add_argument("--run", type=int, required=True)
     s.add_argument("--by", choices=["endpoints", "groups"], default="endpoints")
@@ -225,7 +258,7 @@ COMMANDS = {
     "init": cmd_init, "record": cmd_record, "baseline": cmd_baseline, "replay": cmd_replay,
     "report": cmd_report, "mismatches": cmd_mismatches, "runs": cmd_runs,
     "agent": cmd_agent, "findings": cmd_findings, "import": cmd_import,
-    "redact": cmd_redact,
+    "redact": cmd_redact, "shadow": cmd_shadow,
 }
 
 

@@ -82,7 +82,7 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 				return fmt.Errorf("reset %s before session %s: %w", side.Name, sess[0].Session, err)
 			}
 		}
-		m, jar := NewMapper(), Jar{}
+		live := NewSession()
 		for _, req := range sess {
 			if req.Method == StateMethod {
 				if err := rp.Saver.SaveReplay(ctx, run, req.ID, side.Name, dumpState(ctx, side.State)); err != nil {
@@ -90,12 +90,7 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 				}
 				continue
 			}
-			res := rp.send(ctx, side.URL, req, m, jar)
-			if res.Err == "" {
-				m.Learn(req.RespBody, res.Body)
-				m.LearnHeaders(req.RespHeaders, res.Headers)
-				jar.Store(res.Headers["set-cookie"])
-			}
+			res := rp.Step(ctx, side.URL, live, req)
 			if err := rp.Saver.SaveReplay(ctx, run, req.ID, side.Name, res); err != nil {
 				return fmt.Errorf("save replay %d/%s: %w", req.ID, side.Name, err)
 			}
@@ -105,6 +100,25 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 		}
 	}
 	return nil
+}
+
+// Session carries recorded-to-actual values and cookies from one request to the next.
+type Session struct {
+	m   *Mapper
+	jar Jar
+}
+
+func NewSession() *Session { return &Session{m: NewMapper(), jar: Jar{}} }
+
+// Step sends one request of a session and learns from its answer.
+func (rp *Replayer) Step(ctx context.Context, base string, s *Session, req store.Request) store.Result {
+	res := rp.send(ctx, base, req, s.m, s.jar)
+	if res.Err == "" {
+		s.m.Learn(req.RespBody, res.Body)
+		s.m.LearnHeaders(req.RespHeaders, res.Headers)
+		s.jar.Store(res.Headers["set-cookie"])
+	}
+	return res
 }
 
 func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper, jar Jar) store.Result {

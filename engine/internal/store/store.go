@@ -85,14 +85,15 @@ func (s *Store) EnsureRecording(ctx context.Context, name, target string) (int64
 	return id, err
 }
 
-func (s *Store) SaveExchange(ctx context.Context, recording int64, ex Exchange) error {
-	_, err := s.pool.Exec(ctx,
+func (s *Store) SaveExchange(ctx context.Context, recording int64, ex Exchange) (int64, error) {
+	var id int64
+	err := s.pool.QueryRow(ctx,
 		`INSERT INTO requests (recording_id, session, seq, method, url, headers, body,
 		  status, resp_headers, resp_body, duration_ms)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
 		recording, ex.Session, ex.Seq, ex.Method, ex.URL, nonNil(ex.Headers), nonNilB(ex.Body),
-		ex.Status, nonNil(ex.RespHeaders), nonNilB(ex.RespBody), ms(ex.Duration))
-	return err
+		ex.Status, nonNil(ex.RespHeaders), nonNilB(ex.RespBody), ms(ex.Duration)).Scan(&id)
+	return id, err
 }
 
 func (s *Store) Requests(ctx context.Context, recording int64) ([]Request, error) {

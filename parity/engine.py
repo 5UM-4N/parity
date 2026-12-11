@@ -81,7 +81,7 @@ def _reset(db: str, cmd: str | None) -> str:
     return f"cmd:{cmd}" if cmd else db
 
 
-def start_recorder(cfg: Config, name: str, listen: str) -> subprocess.Popen:
+def start_recorder(cfg: Config, name: str, listen: str, extra: list[str] = ()) -> subprocess.Popen:
     return subprocess.Popen(
         [
             binary(cfg, "recorder"),
@@ -90,6 +90,7 @@ def start_recorder(cfg: Config, name: str, listen: str) -> subprocess.Popen:
             "-store", cfg.store,
             "-recording", name,
             "-target-name", cfg.target,
+            *extra,
         ]
     )
 

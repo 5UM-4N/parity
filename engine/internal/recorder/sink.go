@@ -17,6 +17,8 @@ type StoreSink struct {
 	wg        sync.WaitGroup
 	saved     atomic.Int64
 	failed    atomic.Int64
+	// Shadow, if set, mirrors each saved exchange; it runs here, off the request path.
+	Shadow *Shadow
 }
 
 func NewStoreSink(st *store.Store, recording int64, buffer int) *StoreSink {
@@ -31,12 +33,18 @@ func (s *StoreSink) Save(ex store.Exchange) { s.ch <- ex }
 func (s *StoreSink) loop() {
 	defer s.wg.Done()
 	for ex := range s.ch {
-		if err := s.st.SaveExchange(context.Background(), s.recording, ex); err != nil {
+		id, err := s.st.SaveExchange(context.Background(), s.recording, ex)
+		if err != nil {
 			s.failed.Add(1)
 			log.Printf("save %s#%d: %v", ex.Session, ex.Seq, err)
 			continue
 		}
 		s.saved.Add(1)
+		if s.Shadow != nil {
+			if err := s.Shadow.mirror(context.Background(), id, ex); err != nil {
+				log.Printf("shadow %s#%d: %v", ex.Session, ex.Seq, err)
+			}
+		}
 	}
 }
 

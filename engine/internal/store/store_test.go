@@ -24,7 +24,7 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 
 	for i, sess := range []string{"b", "a", "a"} {
-		err := s.SaveExchange(ctx, rec, store.Exchange{
+		_, err := s.SaveExchange(ctx, rec, store.Exchange{
 			Session: sess, Seq: i, Method: "GET", URL: "/api/tags",
 			Status: 200, RespBody: []byte(`{"tags":[]}`), Duration: 3 * time.Millisecond,
 		})

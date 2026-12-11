@@ -185,3 +185,18 @@ baseline, so point `store:` at a database CI can reach (e.g. `store: ${PARITY_ST
 ```
 
 The parity table is written to the job summary.
+
+## Live shadow mode
+
+Put Parity in front of the old service and send real traffic through it. Users get old's
+answers; each request is also sent to the new service on the side, and the two are compared:
+
+```sh
+parity shadow --name live-dec11 --port 3100             # Ctrl-C to stop and print the table
+parity shadow --name live-dec11 --old2 http://old-b:8080  # a second old copy learns noise
+```
+
+Only reads (`GET`, `HEAD`, `OPTIONS`) are mirrored by default, since old and new usually read
+the same database and a mirrored write would happen twice. Add `--writes` when new has its
+own data. Clients that send `X-Parity-Session` get per-session cookie and token mapping.
+The traffic is saved as a normal recording, so you can later `baseline` and `replay` it.
