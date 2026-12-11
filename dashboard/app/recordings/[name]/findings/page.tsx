@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { connection } from "next/server";
+import { api, STATIC } from "@/lib/api";
 
-export const dynamic = "force-dynamic";
+export async function generateStaticParams() {
+  return STATIC ? (await api.recordings()).map((r) => ({ name: r.name })) : [];
+}
 
 function Empty({ show }: { show: boolean }) {
   return show ? <p className="muted">None found.</p> : null;
 }
 
 export default async function Findings({ params }: { params: Promise<{ name: string }> }) {
+  if (!STATIC) await connection();
   const name = decodeURIComponent((await params).name);
   const f = await api.findings(name);
   return (

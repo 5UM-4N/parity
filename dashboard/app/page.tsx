@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { api } from "@/lib/api";
-
-export const dynamic = "force-dynamic";
+import { connection } from "next/server";
+import { api, STATIC } from "@/lib/api";
 
 export default async function Home() {
+  if (!STATIC) await connection();
   const recordings = await api.recordings();
   return (
     <>

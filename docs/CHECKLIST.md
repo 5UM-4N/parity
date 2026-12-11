@@ -68,7 +68,7 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [x] Test coverage: Python 86%, Go recorder 87.5% / replayer 90.7% / store 66.7% (`make cov`)
 - [x] CI: all tests + a small parity run on every PR (record 30 sessions, replay, gate 98%, e2e milestones)
 - [ ] Terraform: ECS Fargate, RDS Postgres, ElastiCache Redis (or Redis in a container), S3 for recordings — single EC2 + compose written in `infra/aws`, not applied
-- [ ] Deployed demo URL (read-only results are fine; agent runs locally to control cost)
+- [x] Deployed demo URL: https://thiruvarankanm.github.io/parity/ (static snapshot on GitHub Pages, $0)
 - [x] README: problem, diagram, numbers table (see PLAN §8), how to run
 - [ ] 2-minute demo video — script in docs/DEMO-SCRIPT.md; recording is yours
 - [x] Blog post / LinkedIn post: "What I learned making an AI prove its own port" — draft in docs/POST.md

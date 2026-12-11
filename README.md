@@ -2,6 +2,8 @@
 
 **Port a backend to a new language and prove it behaves the same.**
 
+**Live results:** [thiruvarankanm.github.io/parity](https://thiruvarankanm.github.io/parity/) (read-only snapshot of the real runs)
+
 AI can rewrite a service in another language in minutes. Nobody can trust the result.
 Parity records real traffic from the old service, lets an agent write the new one,
 replays the same traffic against both, and loops until every response matches.
@@ -85,6 +87,9 @@ make api       # :8077
 make worker
 cd dashboard && npm install && npm run dev        # :3200
 ```
+
+Read-only site (what GitHub Pages serves): `uv run --all-extras python scripts/export_static.py`
+writes `dashboard/snapshot/`; pushing it rebuilds the site.
 
 Agent (spends API credits; `--local qwen3:8b` runs free on Ollama):
 

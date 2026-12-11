@@ -1,9 +1,16 @@
 import Link from "next/link";
 import DiffList from "@/components/DiffList";
 import ParityBar from "@/components/ParityBar";
-import { api, type Counts, pct } from "@/lib/api";
+import { connection } from "next/server";
+import { api, type Counts, pct, STATIC } from "@/lib/api";
 
-export const dynamic = "force-dynamic";
+export async function generateStaticParams() {
+  if (!STATIC) return [];
+  const runs = await Promise.all((await api.recordings()).map((r) => api.runs(r.name)));
+  return runs.flat().map((r) => ({ id: String(r.id) }));
+}
+
+const anchor = (ep: string) => `diffs-${ep.replace(/[^a-zA-Z0-9]+/g, "-")}`;
 
 function CountsTable({ rows, link }: { rows: Record<string, Counts>; link?: (name: string) => string }) {
   return (
@@ -31,19 +38,14 @@ function CountsTable({ rows, link }: { rows: Record<string, Counts>; link?: (nam
   );
 }
 
-export default async function RunPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ endpoint?: string }>;
-}) {
+export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
+  if (!STATIC) await connection();
   const id = Number((await params).id);
-  const { endpoint } = await searchParams;
   const run = await api.run(id);
   const s = run.summary;
-  const rows = endpoint ? await api.mismatches(id, endpoint) : [];
-  const href = (ep: string) => `/runs/${id}?endpoint=${encodeURIComponent(ep)}#diffs`;
+  const broken = Object.entries(s?.endpoints ?? {}).filter(([, c]) => c.mismatch).map(([ep]) => ep);
+  const diffs = await Promise.all(broken.map((ep) => api.mismatches(id, ep)));
+  const href = (ep: string) => `#${anchor(ep)}`;
 
   return (
     <>
@@ -64,12 +66,12 @@ export default async function RunPage({
           <h2>Endpoints</h2>
           <p className="muted">Click an endpoint with mismatches to see its diffs.</p>
           <CountsTable rows={s.endpoints} link={href} />
-          {endpoint && (
-            <section id="diffs">
-              <h2>Diffs for <code>{endpoint}</code></h2>
-              <DiffList rows={rows} />
+          {broken.map((ep, i) => (
+            <section id={anchor(ep)} key={ep}>
+              <h2>Diffs for <code>{ep}</code> <span className="muted">(first {diffs[i].length})</span></h2>
+              <DiffList rows={diffs[i]} />
             </section>
-          )}
+          ))}
         </>
       )}
     </>
