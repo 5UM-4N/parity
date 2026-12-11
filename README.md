@@ -1,12 +1,58 @@
 # Parity
 
-**Port a backend to a new language and prove it behaves the same.**
+[![ci](https://github.com/ThiruvarankanM/parity/actions/workflows/ci.yml/badge.svg)](https://github.com/ThiruvarankanM/parity/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Go 1.26](https://img.shields.io/badge/go-1.26-00ADD8.svg)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)
 
-**Live results:** [thiruvarankanm.github.io/parity](https://thiruvarankanm.github.io/parity/) (read-only snapshot of the real runs)
+**Port a backend to a new language and prove it behaves the same.**
 
 AI can rewrite a service in another language in minutes. Nobody can trust the result.
 Parity records real traffic from the old service, lets an agent write the new one,
 replays the same traffic against both, and loops until every response matches.
+
+![Parity scoring a FastAPI port of an Express app: 24.8% before the agent, 100% after](docs/img/demo.gif)
+
+**Live results:** [thiruvarankanm.github.io/parity](https://thiruvarankanm.github.io/parity/) (read-only snapshot of the real runs)
+
+## Quick start
+
+Needs Python 3.12+, Go 1.26+ and a Postgres for Parity's own store. Your services can be in any language.
+
+```sh
+uv tool install git+https://github.com/ThiruvarankanM/parity
+```
+
+Tell it where the old and new services run, and how to reset them, in `parity.yaml`:
+
+```yaml
+target: shop
+store: postgresql://postgres@localhost:5432/parity
+old: {url: "http://127.0.0.1:8601", reset: {kind: postgres, url: "postgresql://localhost/shop_old", sql: seed.sql}}
+new: {url: "http://127.0.0.1:8602", reset: {kind: postgres, url: "postgresql://localhost/shop_new", sql: seed.sql}}
+```
+
+```sh
+parity init                                # create the store tables
+parity import trace.har --name r1          # or GoReplay, access logs, OpenAPI, a live proxy
+parity baseline --recording r1             # old vs old: learn what is noise
+parity replay --recording r1 --min 0.99    # old vs new: fail below 99%
+```
+
+All options: [docs/USING.md](docs/USING.md). [targets/gotify](targets/gotify) is a full
+example (Go → Jac).
+
+## Why not just write tests?
+
+- **Tests check what you thought of.** Recorded traffic checks what users actually do,
+  including the odd requests nobody wrote a test for.
+- **The old service is the spec.** Tests written with the port can be wrong in the same way
+  as the port. Replay compares against behaviour that already works in production.
+- **Shape is not behaviour.** An OpenAPI schema passes when the sort order, an error
+  message or a status code changes. Parity compares every value, and learns which values
+  (timestamps, tokens) are allowed to differ.
+- **It finds old bugs too.** Recording the RealWorld app showed it leaking other users'
+  password hashes. A port that "fixes" that shows up as a reviewed, accepted difference.
 
 ```mermaid
 flowchart LR

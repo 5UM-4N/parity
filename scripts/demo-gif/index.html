@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0d1117}
+#t{width:1000px;height:600px;box-sizing:border-box;padding:18px 22px;font:14px/1.45 Menlo,Consolas,monospace;color:#c9d1d9;white-space:pre;overflow:hidden;background:#0d1117}
+.bar{height:26px;background:#161b22;display:flex;align-items:center;padding-left:12px;gap:7px;width:1000px;box-sizing:border-box}
+.bar i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.p{color:#7ee787}.c{color:#8b949e}.ok{color:#7ee787}.bad{color:#ff7b72}.cur{background:#c9d1d9}
+</style></head><body><div class="bar"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i></div><div id="t"></div>
+<script>
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function paint(o){return esc(o).split('\n').map(l=>{
+ if(/100\.0%/.test(l))return l.replace(/(100\.0%\s+#+)/,'<span class="ok">$1</span>');
+ if(/\s0\.0%/.test(l))return l.replace(/(0\.0%\s+\.+)/,'<span class="bad">$1</span>');
+ if(/^overall/.test(l))return '<b>'+l+'</b>';
+ if(/^  (status|header|body)/.test(l))return l.replace(/-&gt;/,'<span class="bad">-&gt;</span>');
+ return l}).join('\n')}
+let S;
+// builds the screen at time t (ms): commands typed at 28ms/char, pauses after output
+window.render=t=>{let out='',cur=0,done=true;
+ for(const [k,x] of S){
+  if(k==='out'){if(t<cur)break;out+=paint(x)+'\n';cur+=2600;continue}
+  const pre=k==='cmd'?'<span class="p">$</span> ':'';
+  const n=Math.max(0,Math.min(x.length,Math.floor((t-cur)/28)));
+  if(t<cur)break;
+  const txt=k==='cmt'?'<span class="c">'+esc(x.slice(0,n))+'</span>':esc(x.slice(0,n));
+  out+=pre+txt;
+  if(n<x.length){out+='<span class="cur"> </span>';done=false;break}
+  out+='\n';cur+=x.length*28+(k==='cmt'?900:350)}
+ const lines=out.split('\n');document.getElementById('t').innerHTML=lines.slice(-28).join('\n');return cur};
+window.load=s=>{S=s};
+</script></body></html>
