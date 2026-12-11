@@ -74,6 +74,22 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [x] Blog post / LinkedIn post: "What I learned making an AI prove its own port" — draft in docs/POST.md
 - [ ] Pin repo on GitHub, add to CV — CV entry updated; pinning is yours
 
+## After ship — wider support
+- [x] Import traffic: HAR, GoReplay, access logs, OpenAPI/Swagger
+- [x] Cookie jar, CSRF tokens, Location mapping
+- [x] HTML, XML/SOAP, text and binary bodies
+- [x] Reset presets: SQLite, Postgres, MySQL, MongoDB, Redis, Docker, Compose, HTTP
+- [x] PII redaction with consistent fakes
+- [x] gRPC (h2c, trailers, protobuf without .proto)
+- [x] GraphQL scored per operation
+- [x] WebSocket and SSE transcripts
+- [x] Mock outside APIs (record once, answer on replay)
+- [x] Database state compared after each session
+- [x] Install with uv/pipx + GitHub Action
+- [x] Live shadow mode
+- [x] Agent `search_docs` tool for unfamiliar languages
+- [x] Multi-target dashboard
+
 ## Learning alongside (Track A)
 - [ ] Postgres: indexes, EXPLAIN, transactions, template DBs
 - [ ] Go basics (Tour of Go)

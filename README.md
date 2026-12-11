@@ -42,6 +42,23 @@ flowchart LR
    write new code, run the replay and read diffs. Writes that contain recorded test data
    are rejected, so it can't fake a match.
 
+## What it handles
+
+Parity only speaks to your services over the network, so any language works.
+
+| area | supported |
+|---|---|
+| protocols | REST/JSON, GraphQL (scored per operation), gRPC (no `.proto` needed), WebSocket, SSE |
+| bodies | JSON, HTML, XML/SOAP, text, binary (by hash) |
+| traffic | live recording proxy, HAR, GoReplay, access logs, OpenAPI/Swagger specs, live shadow mode |
+| state | resets for Postgres, MySQL, SQLite, MongoDB, Redis, Docker, Compose, HTTP, any command; database state compared after each session |
+| sessions | cookie jar, CSRF tokens, issued ids and tokens mapped from old to new |
+| outside APIs | recorded once, mocked on replay |
+| privacy | emails, card numbers and chosen fields replaced with consistent fakes |
+| CI | `uses: ThiruvarankanM/parity@main` fails a PR when parity drops |
+
+Details and config for each: [docs/USING.md](docs/USING.md).
+
 ## Results
 
 | Metric | Result |
@@ -112,7 +129,7 @@ service).
 
 | path | what |
 |---|---|
-| `engine/` | Go recorder and replayer |
+| `engine/` | Go recorder, replayer and outside-API mock |
 | `parity/` | Python: diff, noise, analysis, CLI, agent, API |
 | `dashboard/` | Next.js: runs, parity per endpoint, trend, diff viewer |
 | `targets/realworld/` | old app (fetched), new port, reset script |
