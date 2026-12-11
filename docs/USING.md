@@ -90,3 +90,14 @@ redact:
 (`ann@corp.io` → `user-3f9a…@example.com` in the signup, the login and the responses), so
 replays still work. The fakes are keyed HMACs: set `PARITY_REDACT_KEY` to keep them stable
 across runs, otherwise a random key is used. `Authorization` and cookies are left alone.
+
+## GraphQL
+
+```yaml
+graphql: [/graphql]
+```
+
+Requests to those paths are scored per operation (`GraphQL GetUser`, `GraphQL AddPost`), taken
+from `operationName`, the named operation in the query, or its first field
+(`GraphQL query viewer`). Batched requests become `GraphQL A+B`. Use these names in `groups:`
+and `accept:`. GraphQL errors come back as 200 with `errors`, which the JSON diff already catches.

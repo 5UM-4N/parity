@@ -81,7 +81,7 @@ def replays(conn, run: int, side: str) -> dict[int, dict]:
 
 def requests(conn, recording: int) -> list[dict]:
     return conn.execute(
-        "SELECT id, session, seq, method, url FROM requests "
+        "SELECT id, session, seq, method, url, body FROM requests "
         "WHERE recording_id = %s ORDER BY session, seq",
         (recording,),
     ).fetchall()

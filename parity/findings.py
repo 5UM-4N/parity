@@ -31,7 +31,7 @@ def scan(rows: list[dict], router: Router) -> dict:
     errors: dict[str, dict] = {}
     traces: dict[str, str] = {}
     for r in rows:
-        ep = router.match(r["method"], r["url"])
+        ep = router.match(r["method"], r["url"], bytes(r.get("body") or b""))
         raw = bytes(r["resp_body"])
         body, is_json = parse_body(raw)
         if is_json:
@@ -79,16 +79,16 @@ def render(name: str, found: dict, baseline: dict | None, candidate: dict | None
     return "\n".join(out) + "\n"
 
 
-def scan_recording(conn, endpoints: list[str], rec: int) -> dict:
+def scan_recording(conn, endpoints: list[str], rec: int, graphql: list[str] = ()) -> dict:
     rows = conn.execute(
-        "SELECT method, url, status, resp_body FROM requests WHERE recording_id = %s", (rec,)
-    ).fetchall()
-    return scan(rows, Router(endpoints))
+        "SELECT method, url, body, status, resp_body FROM requests WHERE recording_id = %s",
+        (rec,)).fetchall()
+    return scan(rows, Router(endpoints, graphql))
 
 
 def build(conn, cfg, recording: str) -> str:
     rec = db.recording_id(conn, recording)
-    found = scan_recording(conn, cfg.endpoints, rec)
+    found = scan_recording(conn, cfg.endpoints, rec, cfg.graphql)
     base_id = db.latest_baseline(conn, rec)
     baseline = db.get_run(conn, base_id)["summary"] if base_id else None
     cand = conn.execute(

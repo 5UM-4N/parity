@@ -60,6 +60,8 @@ class Config:
     # python file with the traffic generator; default is the RealWorld one
     traffic: Path | None = None
     redact: dict | None = None
+    # paths that take GraphQL; their requests are grouped by operation name
+    graphql: list[str] = field(default_factory=list)
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -98,4 +100,5 @@ def load(path: str | Path = "parity.yaml") -> Config:
         new_reset_cmd=_reset_cmd(raw["new"]),
         traffic=root / raw["traffic"] if raw.get("traffic") else None,
         redact=raw.get("redact"),
+        graphql=raw.get("graphql", []),
     )

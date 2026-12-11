@@ -19,8 +19,8 @@ def learn_noise(conn, baseline: int, router: Router, keep_headers: list[str]):
     model = NoiseModel()
     unstable: set[int] = set()
     old, old2 = db.replays(conn, baseline, "old"), db.replays(conn, baseline, "old2")
-    urls = {r["id"]: (r["method"], r["url"]) for r in db.requests(conn, db.get_run(
-        conn, baseline)["recording_id"])}
+    rec = db.get_run(conn, baseline)["recording_id"]
+    urls = {r["id"]: (r["method"], r["url"], bytes(r["body"])) for r in db.requests(conn, rec)}
     for rid, a in old.items():
         b = old2.get(rid)
         if b is None or a["error"] or b["error"]:
@@ -62,7 +62,7 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
     if baseline is None:
         raise ValueError(f"run {run_id} has no old/old2 baseline to learn noise from")
 
-    router = Router(cfg.endpoints)
+    router = Router(cfg.endpoints, cfg.graphql)
     keep = cfg.compare.headers
     rules = Rules(cfg.compare.ignore, cfg.compare.unordered)
     model, unstable = learn_noise(conn, baseline, router, keep)
@@ -72,7 +72,7 @@ def analyze(conn, cfg: Config, run_id: int) -> dict:
     new = db.replays(conn, run_id, "new" if "new" in run["sides"] else "old2")
     rows = []
     for req in db.requests(conn, run["recording_id"]):
-        ep = router.match(req["method"], req["url"])
+        ep = router.match(req["method"], req["url"], bytes(req["body"]))
         grp = cfg.group_of(ep) or "other"
         if req["id"] in unstable:
             verdict, diffs = FLAKY, []
