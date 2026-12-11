@@ -16,8 +16,22 @@ groups: {items: [GET /items, POST /items, GET /items/:id]}
 ```
 
 Each session is replayed after a reset, so both sides start from the same state.
-`reset_cmd` is any shell command run from the config's folder. A Postgres side can use
-`db: <url>` plus a shared `reset_sql: reset.sql` instead.
+`reset_cmd` is any shell command run from the config's folder. Or use a preset with
+`reset:` (one step or a list, run in order):
+
+```yaml
+reset: {kind: sqlite, file: data/app.db, snapshot: seed.db}         # copy a clean file back
+reset: {kind: postgres, url: "postgresql://…/app", sql: reset.sql}
+reset: {kind: mysql, url: "mysql://root:pw@localhost:3306/app", sql: reset.sql}
+reset: {kind: mongodb, url: "mongodb://localhost/app", dump: seed/}  # drop, then mongorestore
+reset: {kind: redis, url: "redis://localhost:6379/0"}               # FLUSHDB
+reset: {kind: docker, container: api}            # restart, wait for the side's url
+reset: {kind: compose, service: api}             # recreate the service with fresh volumes
+reset: {kind: http, url: "http://localhost:8080/test/reset"}        # app's own reset hook
+reset: [{kind: postgres, …}, {kind: redis, …}]   # several stores
+```
+
+A Postgres side can also use `db: <url>` plus a shared `reset_sql: reset.sql`.
 
 ## Traffic
 

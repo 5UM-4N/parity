@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from . import resets
+
 _ENV = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
 
 
@@ -65,6 +67,12 @@ class Config:
         return None
 
 
+def _reset_cmd(side: dict) -> str | None:
+    if side.get("reset"):
+        return resets.command(side["reset"], side["url"])
+    return side.get("reset_cmd")
+
+
 def load(path: str | Path = "parity.yaml") -> Config:
     path = Path(path).resolve()
     raw = _expand(yaml.safe_load(path.read_text()))
@@ -85,7 +93,7 @@ def load(path: str | Path = "parity.yaml") -> Config:
         groups=raw.get("groups", {}),
         compare=Compare(**raw.get("compare", {})),
         accept=[Accept(**a) for a in raw.get("accept") or []],
-        old_reset_cmd=raw["old"].get("reset_cmd"),
-        new_reset_cmd=raw["new"].get("reset_cmd"),
+        old_reset_cmd=_reset_cmd(raw["old"]),
+        new_reset_cmd=_reset_cmd(raw["new"]),
         traffic=root / raw["traffic"] if raw.get("traffic") else None,
     )
