@@ -80,6 +80,8 @@ uv run parity mismatches --run <id> --group tags
 uv run parity findings --recording rw1 --out FINDINGS.md
 ```
 
+Your own service, any language: see [docs/USING.md](docs/USING.md).
+
 Dashboard:
 
 ```

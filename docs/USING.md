@@ -1,0 +1,36 @@
+# Using Parity on your own service
+
+Parity only talks HTTP to your services, so the language doesn't matter. You need:
+a `parity.yaml`, a way to reset each side, and some traffic.
+[targets/gotify](../targets/gotify) is a full example with no Postgres.
+
+## Config
+
+```yaml
+target: myapp
+store: ${PG_URL}/parity            # Parity's own Postgres
+old: {url: "http://127.0.0.1:8601", reset_cmd: ./reset.sh old, src: old}
+new: {url: "http://127.0.0.1:8602", reset_cmd: ./reset.sh new, src: new}
+endpoints: [GET /items, POST /items, GET /items/:id]
+groups: {items: [GET /items, POST /items, GET /items/:id]}
+```
+
+Each session is replayed after a reset, so both sides start from the same state.
+`reset_cmd` is any shell command run from the config's folder. A Postgres side can use
+`db: <url>` plus a shared `reset_sql: reset.sql` instead.
+
+## Traffic
+
+Three ways in:
+
+| Source | Command |
+|---|---|
+| Live users through the recorder proxy | `parity record --name r1` (uses `traffic: gen.py` or the built-in simulator) |
+| Browser DevTools / Charles / mitmproxy | `parity import trace.har --name r1` |
+| GoReplay capture (`gor --output-file`) | `parity import requests.gor --name r1` |
+| nginx / Apache access log (combined) | `parity import access.log --name r1` (GET/HEAD only: logs have no bodies) |
+| OpenAPI 3 / Swagger 2 spec | `parity import openapi.yaml --name r1 --header "Authorization: Bearer x"` |
+
+Requests are grouped into sessions by client (IP, or the `X-Parity-Session` header) and
+split after `--gap` seconds of quiet (default 1800). Recorded responses are optional: the
+old side is replayed again anyway.

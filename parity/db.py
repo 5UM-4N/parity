@@ -28,6 +28,16 @@ def create_recording(conn, name: str, target: str) -> int:
     ).fetchone()["id"]
 
 
+def save_exchanges(conn, recording: int, items: list[dict]):
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO requests (recording_id, session, seq, method, url, headers, body, "
+            "status, resp_headers, resp_body) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            [(recording, i["session"], i["seq"], i["method"], i["url"], Jsonb(i["headers"]),
+              i["body"], i["status"], Jsonb(i["resp_headers"]), i["resp_body"]) for i in items],
+        )
+
+
 def create_run(conn, recording: int, sides: list[str], label: str = "",
                baseline: int | None = None) -> int:
     return conn.execute(
