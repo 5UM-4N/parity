@@ -2,7 +2,7 @@ PG_URL ?= postgresql://postgres@localhost:5432
 REDIS_URL ?= redis://localhost:6379
 export PG_URL REDIS_URL
 
-.PHONY: setup test cov lint go-test old api worker
+.PHONY: setup test cov lint go-test old api worker real
 
 setup:
 	uv sync --all-extras
@@ -33,3 +33,7 @@ api:
 # SimpleWorker skips fork(), which crashes on macOS
 worker:
 	uv run --extra api rq worker parity --url $(REDIS_URL) --worker-class rq.worker.SimpleWorker
+
+# real gRPC/WebSocket/SSE servers and real database resets (set PARITY_REAL_* for each store)
+real:
+	PARITY_REAL=1 PARITY_TEST_PG=$(PG_URL) uv run --all-extras pytest -q -rs tests/e2e/test_real_protocols.py tests/e2e/test_resets_real.py

@@ -92,6 +92,59 @@ jobs:
       - run: uv run parity replay --recording ci --start --min 0.98
       - run: PARITY_E2E=1 uv run pytest -q tests/e2e
 
+  # real servers and real client libraries: gRPC, WebSocket, SSE, and every database reset
+  real:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: pw
+          MYSQL_DATABASE: app
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -ppw" --health-interval 2s --health-retries 30
+    env:
+      PARITY_TEST_PG: postgresql://postgres@localhost:5432
+      PARITY_REAL: "1"
+      PARITY_REAL_REDIS: redis://localhost:6379/15
+      PARITY_REAL_MONGO: mongodb://localhost/parity_reset
+      PARITY_REAL_MYSQL: mysql://root:pw@127.0.0.1:3306/app
+      PARITY_REAL_DOCKER: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: |
+            engine/go.sum
+            examples/go.sum
+      - run: sudo apt-get install -y postgresql-client redis-tools mysql-client
+      # mongosh and the mongo tools, run from the official image
+      - run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          for t in mongosh mongoimport mongoexport mongodump mongorestore; do
+            printf '#!/bin/sh\nexec docker run --rm --network host -v "$PWD:$PWD" -w "$PWD" mongo:7 %s "$@"\n' "$t" > "$RUNNER_TEMP/bin/$t"
+            chmod +x "$RUNNER_TEMP/bin/$t"
+          done
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: uv sync --frozen --all-extras
+      - run: uv run pytest -q -rs tests/e2e/test_real_protocols.py tests/e2e/test_resets_real.py
+
   compose:
     runs-on: ubuntu-latest
     env:
