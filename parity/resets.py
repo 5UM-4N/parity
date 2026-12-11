@@ -21,7 +21,10 @@ def _mysql(r, url):
 def _mongodb(r, url):
     cmd = f"mongosh {quote(r['url'])} --quiet --eval 'db.dropDatabase()'"
     if r.get("dump"):
-        cmd += f" && mongorestore --uri {quote(r['url'])} --drop --quiet {quote(r['dump'])}"
+        # mongodump writes dump/<db>/; mongorestore with a db in the url skips that folder silently
+        dump, sub = quote(r["dump"]), quote(f"{r['dump']}/{urlsplit(r['url']).path.lstrip('/')}")
+        cmd += (f" && mongorestore --uri {quote(r['url'])} --drop --quiet "
+                f"\"$([ -d {sub} ] && echo {sub} || echo {dump})\"")
     return cmd
 
 
@@ -48,8 +51,9 @@ def _cmd(r, url):
 
 
 def wait(url: str, seconds: int = 60) -> str:
-    return (f"for i in $(seq {seconds * 5}); do curl -s -o /dev/null {quote(url)} && break; "
-            "sleep 0.2; done")
+    # the last curl fails the reset if the service never came back
+    return (f"{{ for i in $(seq {seconds * 5}); do curl -s -o /dev/null {quote(url)} && break; "
+            f"sleep 0.2; done; curl -s -o /dev/null {quote(url)}; }}")
 
 
 KINDS = {"sqlite": _sqlite, "postgres": _postgres, "mysql": _mysql, "mongodb": _mongodb,

@@ -48,3 +48,15 @@ new: {url: u, src: n, reset_cmd: ./r.sh}
     cfg = config.load(tmp_path / "parity.yaml")
     assert cfg.old_reset_cmd == "curl -fsS -o /dev/null -X POST http://o/reset"
     assert cfg.new_reset_cmd == "./r.sh"
+
+
+def test_wait_fails_when_service_never_returns():
+    r = subprocess.run(resets.wait("http://127.0.0.1:9", seconds=1), shell=True)
+    assert r.returncode != 0
+
+
+def test_failed_step_stops_the_chain():
+    cmd = resets.command([{"kind": "cmd", "run": "false"}, {"kind": "cmd", "run": "true"}], "")
+    docker = resets.command({"kind": "docker", "container": "none"}, "http://127.0.0.1:9")
+    assert subprocess.run(cmd, shell=True).returncode != 0
+    assert docker.endswith("; }")
