@@ -64,6 +64,9 @@ class Config:
     graphql: list[str] = field(default_factory=list)
     # outside APIs the service calls: recorded during `record`, mocked during replay
     deps: list[dict] = field(default_factory=list)
+    # shell commands that print each side's data after a session, compared like a response
+    old_state: str | None = None
+    new_state: str | None = None
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -104,4 +107,6 @@ def load(path: str | Path = "parity.yaml") -> Config:
         redact=raw.get("redact"),
         graphql=raw.get("graphql", []),
         deps=raw.get("deps", []),
+        old_state=raw["old"].get("state"),
+        new_state=raw["new"].get("state"),
     )

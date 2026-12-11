@@ -56,6 +56,9 @@ def replay(cfg: Config, run_id: int):
             "-side", f"new={cfg.new_url},{_reset(cfg.new_db, cfg.new_reset_cmd)}"]
     if cfg.reset_sql:
         args += ["-reset", str(cfg.reset_sql)]
+    for side, cmd in (("old", cfg.old_state), ("new", cfg.new_state)):
+        if cmd:
+            args += ["-state", f"{side}={cmd}"]
     with deps(cfg, "mock", ["-run", str(run_id)]):
         subprocess.run(args, check=True, cwd=cfg.root)
 

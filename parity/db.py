@@ -38,6 +38,19 @@ def save_exchanges(conn, recording: int, items: list[dict]):
         )
 
 
+STATE_SEQ = 1_000_000
+
+
+# adds a STATE step after each session; the replayer answers it by dumping the database
+def add_state_steps(conn, recording: int) -> int:
+    return conn.execute(
+        "INSERT INTO requests (recording_id, session, seq, method, url, status) "
+        "SELECT DISTINCT recording_id, session, %s, 'STATE', '/db', 200 FROM requests "
+        "WHERE recording_id = %s ON CONFLICT DO NOTHING",
+        (STATE_SEQ, recording),
+    ).rowcount
+
+
 def create_run(conn, recording: int, sides: list[str], label: str = "",
                baseline: int | None = None) -> int:
     return conn.execute(

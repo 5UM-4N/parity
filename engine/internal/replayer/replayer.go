@@ -25,6 +25,8 @@ type Side struct {
 	Name  string
 	URL   string
 	Reset Resetter
+	// State is a shell command that prints the side's data; it answers STATE steps.
+	State string
 }
 
 type Replayer struct {
@@ -82,6 +84,12 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 		}
 		m, jar := NewMapper(), Jar{}
 		for _, req := range sess {
+			if req.Method == StateMethod {
+				if err := rp.Saver.SaveReplay(ctx, run, req.ID, side.Name, dumpState(ctx, side.State)); err != nil {
+					return fmt.Errorf("save state %d/%s: %w", req.ID, side.Name, err)
+				}
+				continue
+			}
 			res := rp.send(ctx, side.URL, req, m, jar)
 			if res.Err == "" {
 				m.Learn(req.RespBody, res.Body)

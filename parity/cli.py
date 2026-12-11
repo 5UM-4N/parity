@@ -86,6 +86,8 @@ def _replay_and_analyze(cfg, conn, run_id: int, by: str):
 
 def cmd_baseline(cfg, conn, args):
     rec = db.recording_id(conn, args.recording)
+    if cfg.old_state and cfg.new_state:
+        db.add_state_steps(conn, rec)
     run_id = db.create_run(conn, rec, ["old", "old2"], label="baseline")
     _replay_and_analyze(cfg, conn, run_id, args.by)
 

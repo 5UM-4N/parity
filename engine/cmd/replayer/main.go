@@ -29,12 +29,27 @@ func (s sideFlags) Set(v string) error {
 	return nil
 }
 
+type stateFlags map[string]string
+
+func (s stateFlags) String() string { return fmt.Sprint(map[string]string(s)) }
+
+func (s stateFlags) Set(v string) error {
+	name, cmd, ok := strings.Cut(v, "=")
+	if !ok {
+		return fmt.Errorf("want name=command, got %q", v)
+	}
+	s[name] = cmd
+	return nil
+}
+
 func main() {
 	storeURL := flag.String("store", os.Getenv("PARITY_STORE"), "parity store postgres url")
 	runID := flag.Int64("run", 0, "run id (created by the parity cli)")
 	resetPath := flag.String("reset", "", "SQL script that truncates and reseeds the target db (sides that use a db url)")
 	sides := sideFlags{}
 	flag.Var(sides, "side", "side definition name=url,dburl or name=url,cmd:<reset command> (repeatable)")
+	states := stateFlags{}
+	flag.Var(states, "state", "name=command that prints the side's data after each session (repeatable)")
 	window := flag.Duration("stream-window", 2*time.Second, "how long to collect SSE events or WebSocket replies")
 	flag.Parse()
 
@@ -51,7 +66,7 @@ func main() {
 	}
 	defer st.Close()
 
-	if err := run(ctx, st, *runID, *resetPath, sides, *window); err != nil {
+	if err := run(ctx, st, *runID, *resetPath, sides, states, *window); err != nil {
 		st.SetRunStatus(context.Background(), *runID, "failed")
 		log.Fatal(err)
 	}
@@ -60,7 +75,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides sideFlags, window time.Duration) error {
+func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides sideFlags, states stateFlags, window time.Duration) error {
 	r, err := st.Run(ctx, id)
 	if err != nil {
 		return err
@@ -78,14 +93,17 @@ func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides
 	}
 	for _, name := range r.Sides {
 		// old2 replays against the same service as old
-		def, ok := sides[strings.TrimRight(name, "0123456789")]
+		base := strings.TrimRight(name, "0123456789")
+		def, ok := sides[base]
 		if !ok {
 			return fmt.Errorf("no -side definition for %q", name)
 		}
+		side := replayer.Side{Name: name, URL: def[0], State: states[base]}
 		if cmd, ok := strings.CutPrefix(def[1], "cmd:"); ok {
-			err = rp.Replay(ctx, id, replayer.Side{Name: name, URL: def[0], Reset: replayer.CmdReset{Cmd: cmd}}, reqs)
+			side.Reset = replayer.CmdReset{Cmd: cmd}
+			err = rp.Replay(ctx, id, side, reqs)
 		} else {
-			err = replaySQL(ctx, rp, id, name, def, resetPath, reqs)
+			err = replaySQL(ctx, rp, id, side, def[1], resetPath, reqs)
 		}
 		if err != nil {
 			return err
@@ -95,14 +113,15 @@ func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides
 	return nil
 }
 
-func replaySQL(ctx context.Context, rp *replayer.Replayer, id int64, name string, def [2]string, resetPath string, reqs []store.Request) error {
+func replaySQL(ctx context.Context, rp *replayer.Replayer, id int64, side replayer.Side, dbURL, resetPath string, reqs []store.Request) error {
 	if resetPath == "" {
-		return fmt.Errorf("side %s uses a db url, so -reset is required", name)
+		return fmt.Errorf("side %s uses a db url, so -reset is required", side.Name)
 	}
-	reset, err := replayer.NewSQLReset(ctx, def[1], resetPath)
+	reset, err := replayer.NewSQLReset(ctx, dbURL, resetPath)
 	if err != nil {
-		return fmt.Errorf("connect %s db: %w", name, err)
+		return fmt.Errorf("connect %s db: %w", side.Name, err)
 	}
 	defer reset.Close()
-	return rp.Replay(ctx, id, replayer.Side{Name: name, URL: def[0], Reset: reset}, reqs)
+	side.Reset = reset
+	return rp.Replay(ctx, id, side, reqs)
 }

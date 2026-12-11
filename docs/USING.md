@@ -140,3 +140,20 @@ call. During `baseline` and `replay` the same addresses answer from those saved 
 and new see the same outside world and nothing real is charged or sent. A call is matched by
 method, URL and body first, then by method and path; repeats walk through the saved answers.
 An unknown call gets `502` with `X-Parity-Mock: miss`, which shows up as a mismatch.
+
+## Database state
+
+Two services can answer the same and still save different data. Give each side a command that
+prints its data, and `parity baseline` adds a `STATE /db` step to the end of every session:
+
+```yaml
+old:
+  state: psql "$OLD_DB" -Atc "select json_agg(u order by id) from users u"
+new:
+  state: sqlite3 -json app.db "select * from users order by id"
+```
+
+The output is compared like a response body (JSON field by field, otherwise as text lines), and
+noise such as timestamps is learned from the two old runs as usual. Other stores work the same
+way: `mysql -e ... --batch`, `mongoexport --jsonArray`, `redis-cli --json`. Order rows in the
+query, or list the table in `compare.unordered`. Re-run `parity baseline` after adding `state`.
