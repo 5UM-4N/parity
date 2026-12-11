@@ -90,7 +90,8 @@ def cmd_import(cfg, conn, args):
     db.migrate(conn)
     extra = dict(h.split(":", 1) for h in args.header)
     items = importer.load(Path(args.file), args.format, args.gap,
-                          {k.strip().lower(): v.strip() for k, v in extra.items()})
+                          {k.strip().lower(): v.strip() for k, v in extra.items()},
+                          Path(args.env).read_text() if args.env else None)
     if not items:
         sys.exit(f"no requests found in {args.file}")
     rec = db.create_recording(conn, args.name, cfg.target)
@@ -202,12 +203,14 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--seed", type=int, default=7)
     s.add_argument("--port", type=int, default=3100)
 
-    s = sub.add_parser("import", help="make a recording from HAR, GoReplay, access log or OpenAPI")
+    s = sub.add_parser("import", help="make a recording from HAR, GoReplay, access log, "
+                                      "OpenAPI or Postman")
     s.add_argument("file")
     s.add_argument("--name", required=True)
-    s.add_argument("--format", choices=["har", "goreplay", "log", "openapi"])
+    s.add_argument("--format", choices=["har", "goreplay", "log", "openapi", "postman"])
     s.add_argument("--gap", type=float, default=1800, help="seconds of quiet that end a session")
     s.add_argument("--header", action="append", default=[], help="add to every request, 'K: V'")
+    s.add_argument("--env", help="Postman environment JSON file")
 
     for name, help_ in (("baseline", "replay old twice to learn noise"),
                         ("replay", "replay against the new service and score it")):
