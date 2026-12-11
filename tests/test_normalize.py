@@ -70,3 +70,19 @@ def test_text_lines_and_binary():
     n = normalize(Response(200, {"content-type": "image/png"}, b"\x89PNG"), [])
     assert n.body["$binary"]["size"] == 4
     assert normalize(Response(404, {}, b"Not Found"), []).body == "Not Found"
+
+
+def test_grpc_frames_decode_without_proto():
+    # message {1: 150, 2: "hi", 3: {1: 1}, 4: [7, 8]}
+    msg = bytes([0x08, 0x96, 0x01, 0x12, 2]) + b"hi" + bytes([0x1A, 2, 0x08, 1, 0x20, 7, 0x20, 8])
+    frame = b"\x00" + len(msg).to_bytes(4, "big") + msg
+    h = {"content-type": "application/grpc", "grpc-status": "0"}
+    n = normalize(Response(200, h, frame), [])
+    assert n.body == {"$grpc": {"status": "0", "messages": [
+        {"1": 150, "2": "hi", "3": {"1": 1}, "4": [7, 8]}]}}
+
+
+def test_grpc_error_without_body():
+    h = {"content-type": "application/grpc", "grpc-status": "5", "grpc-message": "not found"}
+    assert normalize(Response(200, h, b""), []).body == {
+        "$grpc": {"status": "5", "message": "not found"}}

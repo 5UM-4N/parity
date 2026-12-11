@@ -14,6 +14,7 @@ import (
 
 	"github.com/ThiruvarankanM/parity/engine/internal/recorder"
 	"github.com/ThiruvarankanM/parity/engine/internal/store"
+	"github.com/ThiruvarankanM/parity/engine/internal/wire"
 )
 
 func main() {
@@ -45,7 +46,8 @@ func main() {
 	}
 
 	sink := recorder.NewStoreSink(st, rec, 1024)
-	srv := &http.Server{Addr: *listen, Handler: recorder.New(u, sink, *maxBody)}
+	srv := &http.Server{Addr: *listen, Handler: recorder.New(u, sink, *maxBody),
+		Protocols: wire.ServerProtocols()}
 
 	go func() {
 		stop := make(chan os.Signal, 1)

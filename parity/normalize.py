@@ -1,4 +1,5 @@
 import base64
+import gzip
 import hashlib
 import json
 import re
@@ -28,6 +29,8 @@ class Normalized:
 def normalize(resp: Response, keep_headers: list[str]) -> Normalized:
     headers = {k.lower(): v for k, v in resp.headers.items()}
     kept = {h: headers[h] for h in (k.lower() for k in keep_headers) if h in headers}
+    if headers.get("content-type", "").startswith("application/grpc"):
+        return Normalized(resp.status, kept, grpc_tree(resp.body, headers), True)
     body, is_json = parse_body(resp.body)
     if is_json:
         return Normalized(resp.status, kept, _walk(body), True)
@@ -62,6 +65,79 @@ def tree(raw: bytes, content_type: str):
             pass
     lines = text.splitlines()
     return {"$text": lines} if len(lines) > 1 else text
+
+
+def grpc_tree(raw: bytes, headers: dict) -> dict:
+    out = {k: headers[f"grpc-{k}"] for k in ("status", "message") if f"grpc-{k}" in headers}
+    msgs, i = [], 0
+    while i + 5 <= len(raw):
+        n = int.from_bytes(raw[i + 1:i + 5], "big")
+        msg = raw[i + 5:i + 5 + n]
+        if raw[i] == 1:
+            msg = gzip.decompress(msg)
+        msgs.append(_proto_or_digest(msg))
+        i += 5 + n
+    if msgs:
+        out["messages"] = msgs
+    return {"$grpc": out}
+
+
+def _proto_or_digest(b: bytes):
+    try:
+        return proto_tree(b)
+    except (ValueError, IndexError):
+        return {"$binary": {"size": len(b), "sha256": hashlib.sha256(b).hexdigest()[:16]}}
+
+
+def _varint(b: bytes, i: int) -> tuple[int, int]:
+    n = shift = 0
+    while True:
+        c = b[i]
+        i += 1
+        n |= (c & 0x7F) << shift
+        shift += 7
+        if c < 0x80:
+            return n, i
+
+
+# protobuf without its .proto: field numbers as keys, nested messages guessed
+def proto_tree(b: bytes, depth: int = 0) -> dict:
+    out: dict[str, list] = {}
+    i = 0
+    while i < len(b):
+        key, i = _varint(b, i)
+        num, wire = key >> 3, key & 7
+        if num == 0:
+            raise ValueError("field 0")
+        if wire == 0:
+            v, i = _varint(b, i)
+        elif wire in (1, 5):
+            size = 8 if wire == 1 else 4
+            v, i = int.from_bytes(b[i:i + size], "little"), i + size
+        elif wire == 2:
+            n, i = _varint(b, i)
+            v, i = _bytes_field(b[i:i + n], depth), i + n
+        else:
+            raise ValueError(f"wire type {wire}")
+        if i > len(b):
+            raise ValueError("truncated")
+        out.setdefault(str(num), []).append(v)
+    return {k: v[0] if len(v) == 1 else v for k, v in out.items()}
+
+
+def _bytes_field(raw: bytes, depth: int):
+    try:
+        text = raw.decode("utf-8")
+        if text.isprintable():
+            return text
+    except UnicodeDecodeError:
+        pass
+    if depth < 8 and raw:
+        try:
+            return proto_tree(raw, depth + 1)
+        except (ValueError, IndexError):
+            pass
+    return raw.hex()
 
 
 def _node(tag: str, attrs: dict, children: list) -> dict:

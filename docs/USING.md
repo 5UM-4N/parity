@@ -101,3 +101,15 @@ Requests to those paths are scored per operation (`GraphQL GetUser`, `GraphQL Ad
 from `operationName`, the named operation in the query, or its first field
 (`GraphQL query viewer`). Batched requests become `GraphQL A+B`. Use these names in `groups:`
 and `accept:`. GraphQL errors come back as 200 with `errors`, which the JSON diff already catches.
+
+## gRPC
+
+The recorder and replayer speak cleartext HTTP/2 (h2c) whenever `content-type` is
+`application/grpc`, and keep trailers. Point any gRPC client at the recorder without TLS, e.g.
+`grpcurl -plaintext -H 'x-parity-session: s1' -d '{"id":1}' localhost:3100 shop.Orders/Get`.
+
+No `.proto` is needed: responses are decoded from the protobuf wire format into field
+numbers (`$.$grpc.messages[0].2.1`), and `grpc-status` / `grpc-message` are compared too.
+Endpoints are the method paths, e.g. `POST /shop.Orders/Get`. Limits: unary and
+server-streaming calls are compared whole; ids inside protobuf request bodies are not
+remapped (metadata such as `authorization` is); TLS-only servers need a plaintext port.

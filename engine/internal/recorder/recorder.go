@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ThiruvarankanM/parity/engine/internal/store"
+	"github.com/ThiruvarankanM/parity/engine/internal/wire"
 )
 
 const SessionHeader = "X-Parity-Session"
@@ -40,6 +41,7 @@ type capture struct {
 func New(target *url.URL, sink Sink, maxBody int64) *Recorder {
 	rec := &Recorder{sink: sink, maxBody: maxBody, seqs: map[string]int{}}
 	rec.proxy = &httputil.ReverseProxy{
+		Transport: wire.New(),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			pr.Out.Host = pr.In.Host
@@ -99,7 +101,7 @@ func (rec *Recorder) onResponse(resp *http.Response) error {
 		return nil
 	}
 	c.ex.Status = resp.StatusCode
-	c.ex.RespHeaders = store.FlattenHeaders(resp.Header)
+	c.ex.RespHeaders = wire.WithTrailers(store.FlattenHeaders(resp.Header), resp.Trailer)
 	c.ex.RespBody = full.data
 	c.ex.Duration = time.Since(c.start)
 	rec.sink.Save(c.ex)

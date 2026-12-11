@@ -49,7 +49,7 @@ func TestReplayCarriesCookiesAndCSRF(t *testing.T) {
 		{ID: 1, Session: "s", Seq: 0, Method: "POST", URL: "/login",
 			RespHeaders: map[string]string{"set-cookie": "sid=rec-sid-1; Path=/"}},
 		{ID: 2, Session: "s", Seq: 1, Method: "GET", URL: "/form",
-			Headers: map[string]string{"cookie": "theme=dark; sid=rec-sid-1"},
+			Headers:  map[string]string{"cookie": "theme=dark; sid=rec-sid-1"},
 			RespBody: []byte(`<input type="hidden" name="csrf_token" value="rec-csrf-1">`)},
 		{ID: 3, Session: "s", Seq: 2, Method: "POST", URL: "/post",
 			Headers: map[string]string{"cookie": "sid=rec-sid-1",

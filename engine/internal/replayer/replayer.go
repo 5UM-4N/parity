@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ThiruvarankanM/parity/engine/internal/store"
+	"github.com/ThiruvarankanM/parity/engine/internal/wire"
 )
 
 type Saver interface {
@@ -43,7 +44,7 @@ func New(saver Saver) *Replayer {
 	return &Replayer{
 		Client: &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 4},
+			Transport: wire.New(),
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -96,7 +97,11 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 }
 
 func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper, jar Jar) store.Result {
-	body := []byte(m.Apply(string(r.Body)))
+	body := r.Body
+	// protobuf has length prefixes, so a swapped value of another length would corrupt it
+	if !strings.HasPrefix(r.Headers["content-type"], "application/grpc") {
+		body = []byte(m.Apply(string(r.Body)))
+	}
 	req, err := http.NewRequestWithContext(ctx, r.Method,
 		strings.TrimRight(base, "/")+m.Apply(r.URL), bytes.NewReader(body))
 	if err != nil {
@@ -119,7 +124,7 @@ func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *M
 	out, err := io.ReadAll(io.LimitReader(resp.Body, rp.MaxBody))
 	res := store.Result{
 		Status:   resp.StatusCode,
-		Headers:  store.FlattenHeaders(resp.Header),
+		Headers:  wire.WithTrailers(store.FlattenHeaders(resp.Header), resp.Trailer),
 		Body:     out,
 		Duration: time.Since(start),
 	}
