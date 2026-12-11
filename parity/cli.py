@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import analyze, config, db, engine, findings, importer, report, simulate
+from . import analyze, config, db, engine, findings, importer, redact, report, simulate
 from .service import Service
 
 
@@ -57,6 +57,16 @@ def cmd_record(cfg, conn, args):
     finally:
         proc.send_signal(signal.SIGINT)
         proc.wait(timeout=30)
+    if cfg.redact is not None:
+        _redact(conn, cfg.redact, db.recording_id(conn, args.name))
+
+
+def _redact(conn, rules: dict, rec: int):
+    print(f"redacted {redact.recording(conn, rec, redact.Redactor(rules or {}))} requests")
+
+
+def cmd_redact(cfg, conn, args):
+    _redact(conn, cfg.redact or {}, db.recording_id(conn, args.recording))
 
 
 def cmd_import(cfg, conn, args):
@@ -69,6 +79,8 @@ def cmd_import(cfg, conn, args):
     rec = db.create_recording(conn, args.name, cfg.target)
     db.save_exchanges(conn, rec, items)
     print(f"imported {len(items)} requests in {len({i['session'] for i in items})} sessions")
+    if cfg.redact is not None:
+        _redact(conn, cfg.redact, rec)
 
 
 def _replay_and_analyze(cfg, conn, run_id: int, by: str):
@@ -206,6 +218,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--local", metavar="MODEL", help="local Ollama model, e.g. qwen3:8b (free)")
     s.add_argument("--think", action="store_true", help="let the local model think first (slower)")
 
+    s = sub.add_parser("redact", help="replace emails, cards and `redact:` fields with fakes")
+    s.add_argument("--recording", required=True)
+
     s = sub.add_parser("runs", help="list runs of a recording")
     s.add_argument("--recording", required=True)
     return p
@@ -215,6 +230,7 @@ COMMANDS = {
     "init": cmd_init, "record": cmd_record, "baseline": cmd_baseline, "replay": cmd_replay,
     "report": cmd_report, "mismatches": cmd_mismatches, "runs": cmd_runs,
     "agent": cmd_agent, "findings": cmd_findings, "import": cmd_import,
+    "redact": cmd_redact,
 }
 
 

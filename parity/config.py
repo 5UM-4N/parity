@@ -59,6 +59,7 @@ class Config:
     new_reset_cmd: str | None = None
     # python file with the traffic generator; default is the RealWorld one
     traffic: Path | None = None
+    redact: dict | None = None
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -96,4 +97,5 @@ def load(path: str | Path = "parity.yaml") -> Config:
         old_reset_cmd=_reset_cmd(raw["old"]),
         new_reset_cmd=_reset_cmd(raw["new"]),
         traffic=root / raw["traffic"] if raw.get("traffic") else None,
+        redact=raw.get("redact"),
     )

@@ -72,3 +72,21 @@ Bodies are turned into trees, so diffs point at the exact spot and noise is lear
 | Binary (images, PDF, gRPC…) | size + sha256 | `$.$binary.sha256` |
 
 Request bodies (JSON, forms, multipart, binary) are replayed byte for byte, with mapped values swapped in.
+
+## Private data
+
+Add `redact:` to the config and every new recording or import is cleaned before it's stored
+for good (or run `parity redact --recording r1` on an old one):
+
+```yaml
+redact:
+  emails: true                     # default
+  cards: true                      # Luhn-valid card numbers only (default)
+  fields: [password, ssn, phone]   # JSON keys, form and query fields
+  patterns: ['\d{3}-\d{2}-\d{4}']  # any regex
+```
+
+`redact: {}` uses the defaults. Each value gets the same fake everywhere in a recording
+(`ann@corp.io` → `user-3f9a…@example.com` in the signup, the login and the responses), so
+replays still work. The fakes are keyed HMACs: set `PARITY_REDACT_KEY` to keep them stable
+across runs, otherwise a random key is used. `Authorization` and cookies are left alone.
