@@ -39,7 +39,7 @@ parity baseline --recording r1             # old vs old: learn what is noise
 parity replay --recording r1 --min 0.99    # old vs new: fail below 99%
 ```
 
-All options: [docs/USING.md](docs/USING.md). [targets/gotify](targets/gotify) is a full
+New here? Follow the [15-minute tutorial](docs/TUTORIAL.md). All options: [docs/USING.md](docs/USING.md). [targets/gotify](targets/gotify) is a full
 example (Go → Jac).
 
 ## Why not just write tests?
