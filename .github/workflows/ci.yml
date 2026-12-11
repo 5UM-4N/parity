@@ -138,10 +138,11 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/bin"
           for t in mongosh mongoimport mongoexport mongodump mongorestore; do
-            printf '#!/bin/sh\nexec docker run --rm --network host -v "$PWD:$PWD" -w "$PWD" mongo:7 %s "$@"\n' "$t" > "$RUNNER_TEMP/bin/$t"
+            printf '#!/bin/sh\nexec docker run --rm --network host -v "$(pwd):$(pwd)" -w "$(pwd)" mongo:7 %s "$@"\n' "$t" > "$RUNNER_TEMP/bin/$t"
             chmod +x "$RUNNER_TEMP/bin/$t"
           done
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: docker pull -q mongo:7 && mongoimport --version
       - run: uv sync --frozen --all-extras
       - run: uv run pytest -q -rs tests/e2e/test_real_protocols.py tests/e2e/test_resets_real.py
 

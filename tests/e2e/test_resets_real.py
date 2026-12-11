@@ -16,8 +16,9 @@ SEED = ("DROP TABLE IF EXISTS items; CREATE TABLE items (name text); "
 
 
 def sh(cmd, cwd):
-    return subprocess.run(cmd, shell=True, cwd=cwd, check=True, capture_output=True,
-                          text=True).stdout.strip()
+    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
+    assert r.returncode == 0, f"{cmd}\n{r.stderr}"
+    return r.stdout.strip()
 
 
 def reset(spec, cwd):
