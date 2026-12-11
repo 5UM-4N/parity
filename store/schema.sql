@@ -57,3 +57,16 @@ CREATE TABLE IF NOT EXISTS results (
 );
 
 CREATE INDEX IF NOT EXISTS results_run_endpoint ON results (run_id, endpoint);
+
+-- calls the old service made to outside APIs, answered from here on replay
+CREATE TABLE IF NOT EXISTS dep_calls (
+    id            bigserial PRIMARY KEY,
+    recording_id  bigint NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
+    dep           text NOT NULL,
+    method        text NOT NULL,
+    url           text NOT NULL,
+    body          bytea NOT NULL DEFAULT '',
+    status        int NOT NULL,
+    resp_headers  jsonb NOT NULL DEFAULT '{}',
+    resp_body     bytea NOT NULL DEFAULT ''
+);

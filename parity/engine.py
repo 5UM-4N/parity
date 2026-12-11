@@ -1,11 +1,26 @@
 import os
+import signal
+import socket
 import subprocess
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from .config import Config
 
-BINARIES = ("recorder", "replayer")
+BINARIES = ("recorder", "replayer", "deps")
 REPO = Path(__file__).resolve().parents[1]
+
+
+def wait_port(host: str, port: int, timeout: float = 15):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection((host, port), timeout=0.5):
+                return
+        except OSError:
+            time.sleep(0.2)
+    raise TimeoutError(f"{host}:{port} did not open")
 
 
 def bin_dir(cfg: Config) -> Path:
@@ -41,7 +56,8 @@ def replay(cfg: Config, run_id: int):
             "-side", f"new={cfg.new_url},{_reset(cfg.new_db, cfg.new_reset_cmd)}"]
     if cfg.reset_sql:
         args += ["-reset", str(cfg.reset_sql)]
-    subprocess.run(args, check=True, cwd=cfg.root)
+    with deps(cfg, "mock", ["-run", str(run_id)]):
+        subprocess.run(args, check=True, cwd=cfg.root)
 
 
 def _reset(db: str, cmd: str | None) -> str:
@@ -59,3 +75,23 @@ def start_recorder(cfg: Config, name: str, listen: str) -> subprocess.Popen:
             "-target-name", cfg.target,
         ]
     )
+
+
+@contextmanager
+def deps(cfg: Config, mode: str, source: list[str]):
+    if not cfg.deps:
+        yield
+        return
+    args = [binary(cfg, "deps"), "-mode", mode, "-store", cfg.store, "-target-name", cfg.target,
+            *source]
+    for d in cfg.deps:
+        args += ["-dep", f"{d['name']}={d['listen']},{d.get('url', '')}"]
+    proc = subprocess.Popen(args)
+    try:
+        for d in cfg.deps:
+            host, port = d["listen"].rsplit(":", 1)
+            wait_port(host or "127.0.0.1", int(port))
+        yield
+    finally:
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=30)

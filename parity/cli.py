@@ -1,25 +1,13 @@
 import argparse
 import importlib.util
 import signal
-import socket
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from . import analyze, config, db, engine, findings, importer, redact, report, simulate
+from .engine import wait_port
 from .service import Service
-
-
-def wait_port(host: str, port: int, timeout: float = 15):
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            with socket.create_connection((host, port), timeout=0.5):
-                return
-        except OSError:
-            time.sleep(0.2)
-    raise TimeoutError(f"{host}:{port} did not open")
 
 
 def traffic(cfg):
@@ -45,6 +33,13 @@ def cmd_init(cfg, conn, args):
 
 def cmd_record(cfg, conn, args):
     db.migrate(conn)
+    with engine.deps(cfg, "record", ["-recording", args.name]):
+        _record(cfg, args)
+    if cfg.redact is not None:
+        _redact(conn, cfg.redact, db.recording_id(conn, args.name))
+
+
+def _record(cfg, args):
     proc = engine.start_recorder(cfg, args.name, f"127.0.0.1:{args.port}")
     try:
         wait_port("127.0.0.1", args.port)
@@ -57,8 +52,6 @@ def cmd_record(cfg, conn, args):
     finally:
         proc.send_signal(signal.SIGINT)
         proc.wait(timeout=30)
-    if cfg.redact is not None:
-        _redact(conn, cfg.redact, db.recording_id(conn, args.name))
 
 
 def _redact(conn, rules: dict, rec: int):

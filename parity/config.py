@@ -62,6 +62,8 @@ class Config:
     redact: dict | None = None
     # paths that take GraphQL; their requests are grouped by operation name
     graphql: list[str] = field(default_factory=list)
+    # outside APIs the service calls: recorded during `record`, mocked during replay
+    deps: list[dict] = field(default_factory=list)
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -101,4 +103,5 @@ def load(path: str | Path = "parity.yaml") -> Config:
         traffic=root / raw["traffic"] if raw.get("traffic") else None,
         redact=raw.get("redact"),
         graphql=raw.get("graphql", []),
+        deps=raw.get("deps", []),
     )

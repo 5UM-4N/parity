@@ -124,3 +124,19 @@ messages that hold JSON are compared field by field: `$.$ws[0].text.status`.
 SSE (`text/event-stream`) is read until the recorded number of events arrives or the window
 passes, then compared event by event: `$.$events[2].data.total`. Limits: client messages are
 sent in one burst, not with their original timing; ping, pong and close frames are ignored.
+
+## Outside services (mocks)
+
+If the service calls other APIs (payments, email, rates), list them and point the service at
+the `listen` address instead of the real URL:
+
+```yaml
+deps:
+  - {name: payments, listen: "127.0.0.1:4010", url: "https://api.payments.example"}
+```
+
+`parity record` runs a proxy on each `listen` address that forwards to `url` and saves every
+call. During `baseline` and `replay` the same addresses answer from those saved calls, so old
+and new see the same outside world and nothing real is charged or sent. A call is matched by
+method, URL and body first, then by method and path; repeats walk through the saved answers.
+An unknown call gets `502` with `X-Parity-Mock: miss`, which shows up as a mismatch.

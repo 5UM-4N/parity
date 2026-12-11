@@ -110,6 +110,39 @@ func (s *Store) Requests(ctx context.Context, recording int64) ([]Request, error
 	})
 }
 
+type DepCall struct {
+	Dep         string
+	Method      string
+	URL         string
+	Body        []byte
+	Status      int
+	RespHeaders map[string]string
+	RespBody    []byte
+}
+
+func (s *Store) SaveDepCall(ctx context.Context, recording int64, c DepCall) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO dep_calls (recording_id, dep, method, url, body, status, resp_headers, resp_body)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		recording, c.Dep, c.Method, c.URL, nonNilB(c.Body), c.Status, nonNil(c.RespHeaders),
+		nonNilB(c.RespBody))
+	return err
+}
+
+func (s *Store) DepCalls(ctx context.Context, recording int64) ([]DepCall, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT dep, method, url, body, status, resp_headers, resp_body
+		 FROM dep_calls WHERE recording_id = $1 ORDER BY id`, recording)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (DepCall, error) {
+		var c DepCall
+		err := r.Scan(&c.Dep, &c.Method, &c.URL, &c.Body, &c.Status, &c.RespHeaders, &c.RespBody)
+		return c, err
+	})
+}
+
 func (s *Store) Run(ctx context.Context, id int64) (Run, error) {
 	r := Run{ID: id}
 	err := s.pool.QueryRow(ctx,
