@@ -34,3 +34,13 @@ Three ways in:
 Requests are grouped into sessions by client (IP, or the `X-Parity-Session` header) and
 split after `--gap` seconds of quiet (default 1800). Recorded responses are optional: the
 old side is replayed again anyway.
+
+## Logins, cookies and CSRF
+
+Recorded tokens and cookies are stale on replay: the service hands out new ones. Per
+session, the replayer:
+- keeps a cookie jar of what each side set and swaps those values into recorded `Cookie` headers;
+- maps recorded → fresh values found in JSON fields with "token" in the name, in
+  `Set-Cookie`, CSRF headers, `Location` ids, and HTML `<input name=csrf…>` / `<meta name=csrf-token>`.
+
+So a recorded login → form → POST flow keeps working on both sides.

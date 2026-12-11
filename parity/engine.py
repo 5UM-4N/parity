@@ -25,9 +25,14 @@ def build(cfg: Config) -> Path:
 
 def binary(cfg: Config, name: str) -> str:
     path = bin_dir(cfg) / name
-    if not path.exists() or os.environ.get("PARITY_REBUILD"):
+    if not path.exists() or os.environ.get("PARITY_REBUILD") or _stale(path):
         build(cfg)
     return str(path)
+
+
+def _stale(path: Path) -> bool:
+    built = path.stat().st_mtime
+    return any(f.stat().st_mtime > built for f in (REPO / "engine").rglob("*.go"))
 
 
 def replay(cfg: Config, run_id: int):

@@ -19,6 +19,7 @@ func NewMapper() *Mapper { return &Mapper{pairs: map[string]string{}} }
 func (m *Mapper) Learn(recorded, actual []byte) {
 	var a, b any
 	if json.Unmarshal(recorded, &a) != nil || json.Unmarshal(actual, &b) != nil {
+		m.learnHTML(recorded, actual)
 		return
 	}
 	m.walk(a, b, "")

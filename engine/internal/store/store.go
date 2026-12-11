@@ -33,8 +33,9 @@ type Request struct {
 	Headers map[string]string
 	Body    []byte
 	// recorded response, used for value mapping
-	Status   int
-	RespBody []byte
+	Status      int
+	RespHeaders map[string]string
+	RespBody    []byte
 }
 
 type Result struct {
@@ -96,7 +97,7 @@ func (s *Store) SaveExchange(ctx context.Context, recording int64, ex Exchange) 
 
 func (s *Store) Requests(ctx context.Context, recording int64) ([]Request, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, session, seq, method, url, headers, body, status, resp_body
+		`SELECT id, session, seq, method, url, headers, body, status, resp_headers, resp_body
 		 FROM requests WHERE recording_id = $1 ORDER BY session, seq`, recording)
 	if err != nil {
 		return nil, err
@@ -104,7 +105,7 @@ func (s *Store) Requests(ctx context.Context, recording int64) ([]Request, error
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Request, error) {
 		var q Request
 		err := r.Scan(&q.ID, &q.Session, &q.Seq, &q.Method, &q.URL, &q.Headers, &q.Body,
-			&q.Status, &q.RespBody)
+			&q.Status, &q.RespHeaders, &q.RespBody)
 		return q, err
 	})
 }
@@ -137,11 +138,17 @@ func (s *Store) SetRunStatus(ctx context.Context, run int64, status string) erro
 	return err
 }
 
-// FlattenHeaders lowercases names and joins repeated values.
+// FlattenHeaders lowercases names and joins repeated values; Set-Cookie by newline,
+// since cookie dates contain commas.
 func FlattenHeaders(h http.Header) map[string]string {
 	out := make(map[string]string, len(h))
 	for k, v := range h {
-		out[strings.ToLower(k)] = strings.Join(v, ", ")
+		k = strings.ToLower(k)
+		sep := ", "
+		if k == "set-cookie" {
+			sep = "\n"
+		}
+		out[k] = strings.Join(v, sep)
 	}
 	return out
 }

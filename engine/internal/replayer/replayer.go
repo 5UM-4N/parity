@@ -76,11 +76,13 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 				return fmt.Errorf("reset %s before session %s: %w", side.Name, sess[0].Session, err)
 			}
 		}
-		m := NewMapper()
+		m, jar := NewMapper(), Jar{}
 		for _, req := range sess {
-			res := rp.send(ctx, side.URL, req, m)
+			res := rp.send(ctx, side.URL, req, m, jar)
 			if res.Err == "" {
 				m.Learn(req.RespBody, res.Body)
+				m.LearnHeaders(req.RespHeaders, res.Headers)
+				jar.Store(res.Headers["set-cookie"])
 			}
 			if err := rp.Saver.SaveReplay(ctx, run, req.ID, side.Name, res); err != nil {
 				return fmt.Errorf("save replay %d/%s: %w", req.ID, side.Name, err)
@@ -93,7 +95,7 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 	return nil
 }
 
-func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper) store.Result {
+func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper, jar Jar) store.Result {
 	body := []byte(m.Apply(string(r.Body)))
 	req, err := http.NewRequestWithContext(ctx, r.Method,
 		strings.TrimRight(base, "/")+m.Apply(r.URL), bytes.NewReader(body))
@@ -101,7 +103,10 @@ func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *M
 		return store.Result{Err: err.Error()}
 	}
 	for k, v := range r.Headers {
-		if !skipHeaders[strings.ToLower(k)] {
+		switch k = strings.ToLower(k); {
+		case k == "cookie":
+			req.Header.Set(k, jar.Apply(m.Apply(v)))
+		case !skipHeaders[k]:
 			req.Header.Set(k, m.Apply(v))
 		}
 	}
