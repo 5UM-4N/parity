@@ -63,3 +63,10 @@ new: {url: u, reset_cmd: ./reset.sh new, src: n}
     assert cfg.reset_sql is None
     assert cfg.old_reset_cmd == "./reset.sh old"
     assert cfg.traffic == tmp_path / "t.py"
+
+
+def test_minimal_config(tmp_path):
+    (tmp_path / "parity.yaml").write_text(
+        'target: t\nstore: x\nold: {url: "http://a"}\nnew: {url: "http://b"}\n')
+    cfg = config.load(tmp_path / "parity.yaml")
+    assert cfg.old_src == tmp_path and cfg.endpoints == []
