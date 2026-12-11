@@ -21,7 +21,7 @@ def key(path: str) -> str:
 
 def main(names: list[str]):
     cfg = config.load(ROOT / "parity.yaml")
-    client = TestClient(create_app(cfg.store, endpoints=cfg.endpoints))
+    client = TestClient(create_app(cfg.store, endpoints={cfg.target: cfg.endpoints}))
 
     def save(path: str):
         r = client.get(path)

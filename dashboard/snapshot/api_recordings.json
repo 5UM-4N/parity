@@ -1,1 +1,1 @@
-[{"id": 1, "name": "rw1", "target": "realworld", "created_at": "2026-12-11T00:03:26.306962+05:30", "requests": 1986}, {"id": 8, "name": "ci-check2", "target": "realworld", "created_at": "2026-12-11T00:40:46.345831+05:30", "requests": 638}]
+[{"id": 1, "name": "rw1", "target": "realworld", "created_at": "2026-12-11T00:03:26.306962+05:30", "requests": 1986, "latest_run": 39, "parity": 1.0}, {"id": 8, "name": "ci-check2", "target": "realworld", "created_at": "2026-12-11T00:40:46.345831+05:30", "requests": 638, "latest_run": 38, "parity": 0.9984}]

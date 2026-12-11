@@ -14,6 +14,16 @@ test("recording → run → diffs", async ({ page }) => {
   await expect(page.getByText("fresh", { exact: true })).toBeVisible();
 });
 
+test("home groups recordings by target with latest parity", async ({ page }) => {
+  await page.goto("/");
+  const gotify = page.getByRole("region", { name: "gotify" });
+  await expect(gotify.getByRole("heading", { name: "gotify" })).toBeVisible();
+  await expect(gotify.getByText("no replay yet")).toBeVisible();
+  const rw = page.getByRole("region", { name: "realworld" });
+  await rw.getByRole("link", { name: "92.2%" }).click();
+  await expect(page).toHaveURL(/\/runs\/2$/);
+});
+
 test("findings page shows the password leak", async ({ page }) => {
   await page.goto("/recordings/rw1");
   await page.getByRole("link", { name: /Findings/ }).click();

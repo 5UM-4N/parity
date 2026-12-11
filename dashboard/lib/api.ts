@@ -20,7 +20,15 @@ export type Summary = {
   error?: string;
 };
 
-export type Recording = { id: number; name: string; target: string; requests: number; created_at: string };
+export type Recording = {
+  id: number;
+  name: string;
+  target: string;
+  requests: number;
+  created_at: string;
+  latest_run?: number | null;
+  parity?: number | null;
+};
 
 export type RunRow = {
   id: number;

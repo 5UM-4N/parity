@@ -134,11 +134,16 @@ def mismatches(conn, run: int, endpoints: list[str] | None = None, group: str | 
     return conn.execute(sql + " ORDER BY r.request_id LIMIT %s", [*params, limit]).fetchall()
 
 
+# each recording with its newest scored run against the new service
 def list_recordings(conn) -> list[dict]:
     return conn.execute(
-        "SELECT r.id, r.name, r.target, r.created_at, count(q.id) AS requests "
-        "FROM recordings r LEFT JOIN requests q ON q.recording_id = r.id "
-        "GROUP BY r.id ORDER BY r.id"
+        "SELECT r.id, r.name, r.target, r.created_at, "
+        "(SELECT count(*) FROM requests q WHERE q.recording_id = r.id) AS requests, "
+        "l.id AS latest_run, (l.summary->>'parity')::float AS parity "
+        "FROM recordings r LEFT JOIN LATERAL (SELECT id, summary FROM runs "
+        "  WHERE recording_id = r.id AND 'new' = ANY(sides) AND summary ? 'parity' "
+        "  ORDER BY id DESC LIMIT 1) l ON true "
+        "ORDER BY r.target, r.id"
     ).fetchall()
 
 

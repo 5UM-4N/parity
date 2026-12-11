@@ -13,7 +13,7 @@ class ReplayIn(BaseModel):
     start: bool = True
 
 
-def create_app(store: str, enqueue=None, endpoints: list[str] | None = None) -> FastAPI:
+def create_app(store: str, enqueue=None, endpoints: dict[str, list[str]] | None = None) -> FastAPI:
     app = FastAPI(title="parity")
 
     def conn() -> Iterator:
@@ -55,7 +55,8 @@ def create_app(store: str, enqueue=None, endpoints: list[str] | None = None) -> 
 
     @app.get("/api/recordings/{name}/findings")
     def get_findings(rec: int = Depends(recording), c=Depends(conn)):
-        return findings.scan_recording(c, endpoints or [], rec)
+        target = c.execute("SELECT target FROM recordings WHERE id = %s", (rec,)).fetchone()
+        return findings.scan_recording(c, (endpoints or {}).get(target["target"], []), rec)
 
     @app.post("/api/recordings/{name}/replays", status_code=202)
     def replay(body: ReplayIn, rec: int = Depends(recording), c=Depends(conn)):
@@ -64,8 +65,9 @@ def create_app(store: str, enqueue=None, endpoints: list[str] | None = None) -> 
         base = db.latest_baseline(c, rec)
         if base is None:
             raise HTTPException(409, "recording has no baseline yet")
+        target = c.execute("SELECT target FROM recordings WHERE id = %s", (rec,)).fetchone()
         run_id = db.create_run(c, rec, ["new"], label=body.label, baseline=base)
-        enqueue(run_id, body.start)
+        enqueue(run_id, body.start, target["target"])
         return {"run": run_id}
 
     return app
@@ -75,11 +77,16 @@ def default() -> FastAPI:
     from redis import Redis
     from rq import Queue
 
-    path = os.environ.get("PARITY_CONFIG", "parity.yaml")
-    cfg = config.load(path)
+    # several targets share one store: PARITY_CONFIG=a/parity.yaml,b/parity.yaml
+    paths = os.environ.get("PARITY_CONFIG", "parity.yaml").split(",")
+    cfgs = {p: config.load(p) for p in paths}
+    by_target = {c.target: p for p, c in cfgs.items()}
     queue = Queue("parity", connection=Redis.from_url(os.environ.get("REDIS_URL", "redis://")))
 
-    def enqueue(run_id: int, start: bool):
-        queue.enqueue(jobs.replay, path, run_id, start, job_timeout=1800)
+    def enqueue(run_id: int, start: bool, target: str):
+        if target not in by_target:
+            raise HTTPException(400, f"no config for target {target}")
+        queue.enqueue(jobs.replay, by_target[target], run_id, start, job_timeout=1800)
 
-    return create_app(cfg.store, enqueue, cfg.endpoints)
+    first = cfgs[paths[0]]
+    return create_app(first.store, enqueue, {c.target: c.endpoints for c in cfgs.values()})

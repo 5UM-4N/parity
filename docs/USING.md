@@ -214,3 +214,15 @@ docs: {cmd: "./scripts/ask-docs.sh"}  # any command; the query is passed as "$1"
 
 A folder is split into sections at headings and the five best matches are returned. A command
 can call a search API, `grep`, or a local docs index. Without `docs:` the tool is not offered.
+
+## Several targets in one dashboard
+
+Point every target's `store:` at the same database, then start the API with all configs:
+
+```sh
+PARITY_CONFIG=targets/gotify/parity.yaml,targets/shop/parity.yaml uv run uvicorn \
+  --factory parity.api.app:default --port 8077
+```
+
+The dashboard home lists recordings grouped by target, each with the parity of its newest
+replay. Replays started from the dashboard run with the config of that recording's target.

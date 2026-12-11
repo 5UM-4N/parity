@@ -30,7 +30,10 @@ def test_health(client):
 
 def test_recordings_and_runs(client, conn):
     run = seed(conn)
-    assert client.get("/api/recordings").json()[0]["name"] == "r1"
+    db.create_recording(conn, "g1", "gotify")
+    recs = client.get("/api/recordings").json()
+    assert [(r["target"], r["name"], r["latest_run"], r["parity"]) for r in recs] == [
+        ("gotify", "g1", None, None), ("realworld", "r1", run, 0.0)]
     runs = client.get("/api/recordings/r1/runs").json()
     assert [(r["id"], r["label"], r["parity"]) for r in runs] == [(run, "try", 0.0)]
     assert client.get("/api/recordings/nope/runs").status_code == 404
@@ -48,13 +51,13 @@ def test_run_and_mismatches(client, conn):
 def test_replay_enqueues(conn, pg_url):
     seed(conn)
     queued = []
-    client = TestClient(create_app(pg_url, lambda run, start: queued.append((run, start))))
+    client = TestClient(create_app(pg_url, lambda *a: queued.append(a)))
     assert client.post("/api/recordings/r1/replays", json={}).status_code == 409
     rec = db.recording_id(conn, "r1")
     db.finish_run(conn, db.create_run(conn, rec, ["old", "old2"]), {"parity": 1.0})
     res = client.post("/api/recordings/r1/replays", json={"label": "x", "start": False})
     assert res.status_code == 202
-    assert queued == [(res.json()["run"], False)]
+    assert queued == [(res.json()["run"], False, "realworld")]
     assert db.get_run(conn, res.json()["run"])["label"] == "x"
 
 
@@ -65,7 +68,8 @@ def test_findings(conn, pg_url):
         "VALUES (%s, 's1', 0, 'POST', '/api/articles/a/favorite', 200, %s)",
         (rec, b'{"article": {"author": {"password": "$2a$10$x"}}}'),
     )
-    client = TestClient(create_app(pg_url, endpoints=["POST /api/articles/:slug/favorite"]))
+    eps = {"realworld": ["POST /api/articles/:slug/favorite"]}
+    client = TestClient(create_app(pg_url, endpoints=eps))
     found = client.get("/api/recordings/r1/findings").json()
     assert found["leaks"] == [{"endpoint": "POST /api/articles/:slug/favorite",
                                "path": "$.article.author.password", "count": 1}]

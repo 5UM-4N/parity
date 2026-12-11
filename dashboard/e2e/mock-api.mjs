@@ -4,7 +4,10 @@ const counts = (match, mismatch) => ({ parity: match / (match + mismatch), match
 const t = "2026-12-01T10:00:00Z";
 
 const routes = {
-  "/api/recordings": [{ id: 1, name: "rw1", target: "realworld", requests: 1986, created_at: t }],
+  "/api/recordings": [
+    { id: 3, name: "g1", target: "gotify", requests: 43, created_at: t, latest_run: null, parity: null },
+    { id: 1, name: "rw1", target: "realworld", requests: 1986, created_at: t, latest_run: 2, parity: 0.922 },
+  ],
   "/api/recordings/rw1/runs": [
     { id: 1, label: "baseline", sides: ["old", "old2"], status: "done", baseline_run: null, parity: 1, created_at: t },
     { id: 2, label: "agent", sides: ["new"], status: "done", baseline_run: 1, parity: 0.922, created_at: t },
