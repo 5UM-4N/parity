@@ -37,3 +37,16 @@ func TestSQLResetRunsMultiStatementScript(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCmdResetRunsCommand(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "touched")
+	if err := (replayer.CmdReset{Cmd: "echo hi > " + out}).Reset(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(out); err != nil || string(b) != "hi\n" {
+		t.Fatalf("%q %v", b, err)
+	}
+	if (replayer.CmdReset{Cmd: "exit 3"}).Reset(context.Background()) == nil {
+		t.Fatal("want error from failing command")
+	}
+}

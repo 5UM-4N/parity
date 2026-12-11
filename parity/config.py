@@ -44,7 +44,7 @@ class Config:
     new_url: str
     old_db: str
     new_db: str
-    reset_sql: Path
+    reset_sql: Path | None
     old_src: Path
     new_src: Path
     new_cmd: list[str]
@@ -52,6 +52,11 @@ class Config:
     groups: dict[str, list[str]]
     compare: Compare
     accept: list[Accept] = field(default_factory=list)
+    # shell commands that reset a side instead of reset_sql, e.g. restart with empty data
+    old_reset_cmd: str | None = None
+    new_reset_cmd: str | None = None
+    # python file with the traffic generator; default is the RealWorld one
+    traffic: Path | None = None
 
     def group_of(self, endpoint: str) -> str | None:
         for name, members in self.groups.items():
@@ -70,9 +75,9 @@ def load(path: str | Path = "parity.yaml") -> Config:
         store=raw["store"],
         old_url=raw["old"]["url"],
         new_url=raw["new"]["url"],
-        old_db=raw["old"]["db"],
-        new_db=raw["new"]["db"],
-        reset_sql=root / raw["reset_sql"],
+        old_db=raw["old"].get("db", ""),
+        new_db=raw["new"].get("db", ""),
+        reset_sql=root / raw["reset_sql"] if raw.get("reset_sql") else None,
         old_src=root / raw["old"]["src"],
         new_src=root / raw["new"]["src"],
         new_cmd=raw["new"].get("cmd", []),
@@ -80,4 +85,7 @@ def load(path: str | Path = "parity.yaml") -> Config:
         groups=raw.get("groups", {}),
         compare=Compare(**raw.get("compare", {})),
         accept=[Accept(**a) for a in raw.get("accept") or []],
+        old_reset_cmd=raw["old"].get("reset_cmd"),
+        new_reset_cmd=raw["new"].get("reset_cmd"),
+        traffic=root / raw["traffic"] if raw.get("traffic") else None,
     )

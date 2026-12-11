@@ -137,6 +137,28 @@ spec, and the differences are deliberate or dated behaviour:
 Parity's target is the old service's real behaviour, not the spec, so this step is
 informational (`continue-on-error`).
 
+## Second target: Gotify (Go) vs a Jac port
+
+Parity was pointed at [gotify/server](https://github.com/gotify/server) and a Jac port
+of it ([gotify-jac](https://github.com/ThiruvarankanM/gotify-jac)), with no Postgres:
+each side resets by restarting the service on an empty data folder (`reset_cmd`).
+Setup lives in [targets/gotify](../targets/gotify).
+
+| Run | Sides | Requests | Parity |
+|---|---|---|---|
+| 43 | Gotify vs Gotify (baseline) | 961 | 100% |
+| 44 | Gotify vs Jac port | 961 | 67.4% (648 match, 313 mismatch) |
+
+What the port gets wrong:
+- **Token leak:** `GET /application`, `GET /client` and `PUT` on both return each
+  item's secret `token`; Gotify hides it after creation (115 diffs).
+- Missing `sortKey` on applications (154), extra `paging.next` on message lists (113).
+- `content-type` header differs on 22 error responses; `/version` fields differ (expected).
+
+Two Parity changes came out of this: command resets (any stack, no SQL) and the mapper
+learning short tokens by field name (Gotify's 15-char tokens were too short to look
+generated). Not covered: `/stream` WebSocket, rate limits, retention jobs.
+
 ## Bugs found in Parity itself
 
 - `get_mismatches` returned "no mismatches" for an unknown endpoint name instead of an

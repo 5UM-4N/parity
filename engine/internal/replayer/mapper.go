@@ -21,10 +21,10 @@ func (m *Mapper) Learn(recorded, actual []byte) {
 	if json.Unmarshal(recorded, &a) != nil || json.Unmarshal(actual, &b) != nil {
 		return
 	}
-	m.walk(a, b)
+	m.walk(a, b, "")
 }
 
-func (m *Mapper) walk(a, b any) {
+func (m *Mapper) walk(a, b any, key string) {
 	switch av := a.(type) {
 	case map[string]any:
 		bv, ok := b.(map[string]any)
@@ -33,7 +33,7 @@ func (m *Mapper) walk(a, b any) {
 		}
 		for k, x := range av {
 			if y, ok := bv[k]; ok {
-				m.walk(x, y)
+				m.walk(x, y, k)
 			}
 		}
 	case []any:
@@ -42,11 +42,11 @@ func (m *Mapper) walk(a, b any) {
 			return
 		}
 		for i := 0; i < len(av) && i < len(bv); i++ {
-			m.walk(av[i], bv[i])
+			m.walk(av[i], bv[i], key)
 		}
 	case string:
 		bv, ok := b.(string)
-		if ok && av != bv && generated(av, bv) {
+		if ok && av != bv && (generated(av, bv) || tokenKey(key) && len(av) >= minLen) {
 			m.pairs[av] = bv
 		}
 	}
@@ -64,6 +64,9 @@ func generated(a, b string) bool {
 	}
 	return digitMask(a) == digitMask(b)
 }
+
+// tokenKey catches short issued tokens (e.g. Gotify's 15 chars) by their field name.
+func tokenKey(k string) bool { return strings.Contains(strings.ToLower(k), "token") }
 
 func tokenLike(s string) bool {
 	if len(s) < 20 || strings.ContainsAny(s, " \t\n") {

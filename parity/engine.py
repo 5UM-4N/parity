@@ -5,10 +5,11 @@ from pathlib import Path
 from .config import Config
 
 BINARIES = ("recorder", "replayer")
+REPO = Path(__file__).resolve().parents[1]
 
 
 def bin_dir(cfg: Config) -> Path:
-    return cfg.root / ".parity" / "bin"
+    return REPO / ".parity" / "bin"
 
 
 def build(cfg: Config) -> Path:
@@ -17,7 +18,7 @@ def build(cfg: Config) -> Path:
     for name in BINARIES:
         subprocess.run(
             ["go", "build", "-o", str(out / name), f"./cmd/{name}"],
-            cwd=cfg.root / "engine", check=True,
+            cwd=REPO / "engine", check=True,
         )
     return out
 
@@ -30,17 +31,16 @@ def binary(cfg: Config, name: str) -> str:
 
 
 def replay(cfg: Config, run_id: int):
-    subprocess.run(
-        [
-            binary(cfg, "replayer"),
-            "-store", cfg.store,
-            "-run", str(run_id),
-            "-reset", str(cfg.reset_sql),
-            "-side", f"old={cfg.old_url},{cfg.old_db}",
-            "-side", f"new={cfg.new_url},{cfg.new_db}",
-        ],
-        check=True,
-    )
+    args = [binary(cfg, "replayer"), "-store", cfg.store, "-run", str(run_id),
+            "-side", f"old={cfg.old_url},{_reset(cfg.old_db, cfg.old_reset_cmd)}",
+            "-side", f"new={cfg.new_url},{_reset(cfg.new_db, cfg.new_reset_cmd)}"]
+    if cfg.reset_sql:
+        args += ["-reset", str(cfg.reset_sql)]
+    subprocess.run(args, check=True, cwd=cfg.root)
+
+
+def _reset(db: str, cmd: str | None) -> str:
+    return f"cmd:{cmd}" if cmd else db
 
 
 def start_recorder(cfg: Config, name: str, listen: str) -> subprocess.Popen:

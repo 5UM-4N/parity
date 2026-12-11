@@ -1,0 +1,53 @@
+# Gotify (Go) vs gotify-jac (the same API ported to Jac on neojac).
+# Each side restarts with empty data before every session, so no SQL reset.
+target: gotify
+store: ${PG_URL:-postgresql://postgres@localhost:5432}/parity
+traffic: traffic.py
+
+old:
+  url: http://127.0.0.1:${OLD_PORT:-8601}
+  reset_cmd: ./reset.sh old
+  src: old
+
+new:
+  url: http://127.0.0.1:${NEW_PORT:-8602}
+  reset_cmd: ./reset.sh new
+  src: new
+
+endpoints:
+  - GET /health
+  - GET /version
+  - POST /user
+  - GET /user
+  - DELETE /user/:id
+  - GET /current/user
+  - POST /current/user/password
+  - GET /application
+  - POST /application
+  - PUT /application/:id
+  - DELETE /application/:id
+  - GET /application/:id/message
+  - DELETE /application/:id/message
+  - GET /client
+  - POST /client
+  - PUT /client/:id
+  - DELETE /client/:id
+  - POST /message
+  - GET /message
+  - DELETE /message
+  - DELETE /message/:id
+
+groups:
+  meta: [GET /health, GET /version]
+  users: [POST /user, GET /user, DELETE /user/:id, GET /current/user, POST /current/user/password]
+  apps: [GET /application, POST /application, PUT /application/:id, DELETE /application/:id]
+  clients: [GET /client, POST /client, PUT /client/:id, DELETE /client/:id]
+  messages: [POST /message, GET /message, DELETE /message, DELETE /message/:id,
+             GET /application/:id/message, DELETE /application/:id/message]
+
+compare:
+  headers: [content-type]
+  ignore: []
+  unordered: []
+
+accept: []

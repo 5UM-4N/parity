@@ -204,12 +204,12 @@ def reset(db_url: str, sql: str):
         conn.execute(sql)
 
 
-def run(base_url: str, db_url: str, reset_sql: str, seed: int = 7, sessions: int = 90,
+def run(base_url: str, reset: Callable[[], None], seed: int = 7, sessions: int = 90,
         on_session: Callable[[str, int], None] | None = None) -> int:
     total = 0
     with httpx.Client(base_url=base_url, timeout=15) as http:
         for i, (name, flow) in enumerate(plan(seed, sessions)):
-            reset(db_url, reset_sql)
+            reset()
             c = Client(http, name)
             flow(Sim(random.Random(seed * 1000 + i), c))
             total += c.sent

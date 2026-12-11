@@ -64,3 +64,15 @@ func TestMapperDigitOnlyChanges(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestMapperLearnsShortTokensByKey(t *testing.T) {
+	m := NewMapper()
+	m.Learn([]byte(`{"id":1,"token":"AKg3C6tVV.jL4n1","name":"backup-job"}`),
+		[]byte(`{"id":1,"token":"CmT0x.Q2pLrW9aZ","name":"backup-jobs"}`))
+	if m.Len() != 1 {
+		t.Fatalf("want 1 pair, got %d", m.Len())
+	}
+	if got := m.Apply("/message?token=AKg3C6tVV.jL4n1"); got != "/message?token=CmT0x.Q2pLrW9aZ" {
+		t.Fatal(got)
+	}
+}

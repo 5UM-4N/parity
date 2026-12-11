@@ -3,6 +3,7 @@ package replayer
 import (
 	"context"
 	"os"
+	"os/exec"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -32,3 +33,12 @@ func (r *SQLReset) Reset(ctx context.Context) error {
 }
 
 func (r *SQLReset) Close() { r.conn.Close(context.Background()) }
+
+// CmdReset runs a shell command, e.g. one that restarts the service with empty data.
+type CmdReset struct{ Cmd string }
+
+func (r CmdReset) Reset(ctx context.Context) error {
+	c := exec.CommandContext(ctx, "sh", "-c", r.Cmd)
+	c.Stdout, c.Stderr = os.Stderr, os.Stderr
+	return c.Run()
+}

@@ -47,3 +47,19 @@ accept:
     cfg = config.load(tmp_path / "parity.yaml")
     assert [a.path for a in cfg.accept] == [None, "$.user.id"]
     assert cfg.accept[0].reason == "old leaks a stack trace"
+
+
+def test_reset_cmd_without_sql(tmp_path):
+    (tmp_path / "parity.yaml").write_text(
+        """
+target: demo
+store: x
+traffic: t.py
+old: {url: u, reset_cmd: ./reset.sh old, src: o}
+new: {url: u, reset_cmd: ./reset.sh new, src: n}
+"""
+    )
+    cfg = config.load(tmp_path / "parity.yaml")
+    assert cfg.reset_sql is None
+    assert cfg.old_reset_cmd == "./reset.sh old"
+    assert cfg.traffic == tmp_path / "t.py"

@@ -20,6 +20,8 @@ class Service:
                 "JWT_SECRET": os.environ.get("JWT_SECRET", "parity-secret")}
 
     def start(self, timeout: float = 20):
+        if not self.cfg.new_cmd:
+            return
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path, "w")
         self.proc = subprocess.Popen(self.cfg.new_cmd, cwd=self.cfg.root, env=self.env(),

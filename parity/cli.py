@@ -1,6 +1,8 @@
 import argparse
+import importlib.util
 import signal
 import socket
+import subprocess
 import sys
 import time
 
@@ -19,6 +21,22 @@ def wait_port(host: str, port: int, timeout: float = 15):
     raise TimeoutError(f"{host}:{port} did not open")
 
 
+def traffic(cfg):
+    if not cfg.traffic:
+        return simulate
+    spec = importlib.util.spec_from_file_location("parity_traffic", cfg.traffic)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def reset_old(cfg):
+    if cfg.old_reset_cmd:
+        return lambda: subprocess.run(cfg.old_reset_cmd, shell=True, cwd=cfg.root, check=True)
+    sql = cfg.reset_sql.read_text()
+    return lambda: simulate.reset(cfg.old_db, sql)
+
+
 def cmd_init(cfg, conn, args):
     db.migrate(conn)
     print("store ready")
@@ -29,8 +47,8 @@ def cmd_record(cfg, conn, args):
     proc = engine.start_recorder(cfg, args.name, f"127.0.0.1:{args.port}")
     try:
         wait_port("127.0.0.1", args.port)
-        n = simulate.run(
-            f"http://127.0.0.1:{args.port}", cfg.old_db, cfg.reset_sql.read_text(),
+        n = traffic(cfg).run(
+            f"http://127.0.0.1:{args.port}", reset_old(cfg),
             seed=args.seed, sessions=args.sessions,
             on_session=lambda name, sent: print(f"  {name}: {sent} requests"),
         )
