@@ -28,6 +28,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["parity"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"store/schema.sql" = "parity/schema.sql"
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

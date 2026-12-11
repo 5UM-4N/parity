@@ -1,0 +1,48 @@
+name: Parity
+description: Replay recorded traffic on the new service and fail the build if parity drops.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  recording:
+    description: Recording to replay (must already have a baseline in the store)
+    required: true
+  config:
+    description: Path to parity.yaml
+    default: parity.yaml
+  min:
+    description: Fail when parity is below this (0 to 1)
+    default: "1.0"
+  start:
+    description: Start the new service with `new.cmd` before replaying
+    default: "true"
+  by:
+    description: Report table grouping (endpoints or groups)
+    default: groups
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: ${{ github.action_path }}/engine/go.mod
+        cache-dependency-path: ${{ github.action_path }}/engine/go.sum
+    - uses: astral-sh/setup-uv@v7
+    - name: Install parity
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}/engine"
+        go build -o "$RUNNER_TEMP/parity-bin/" ./cmd/...
+        uv tool install --quiet "${{ github.action_path }}"
+        uv tool dir --bin >> "$GITHUB_PATH"
+        echo "PARITY_BIN_DIR=$RUNNER_TEMP/parity-bin" >> "$GITHUB_ENV"
+    - name: Replay and score
+      shell: bash
+      run: |
+        args=(-c "${{ inputs.config }}" replay --recording "${{ inputs.recording }}"
+              --min "${{ inputs.min }}" --by "${{ inputs.by }}" --label "ci ${GITHUB_SHA::7}")
+        [[ "${{ inputs.start }}" == "true" ]] && args+=(--start)
+        set -o pipefail
+        { status=0; echo '```'; parity "${args[@]}" || status=$?; echo '```'; exit $status; } \
+          | tee -a "$GITHUB_STEP_SUMMARY"

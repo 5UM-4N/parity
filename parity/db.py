@@ -4,7 +4,10 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-SCHEMA = Path(__file__).resolve().parent.parent / "store" / "schema.sql"
+# a wheel ships the schema inside the package; a checkout keeps it in store/
+SCHEMA = next(p for p in (Path(__file__).resolve().parent / "schema.sql",
+                          Path(__file__).resolve().parent.parent / "store" / "schema.sql")
+              if p.exists())
 
 
 def connect(url: str) -> psycopg.Connection:

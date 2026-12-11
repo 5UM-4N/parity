@@ -23,29 +23,43 @@ def wait_port(host: str, port: int, timeout: float = 15):
     raise TimeoutError(f"{host}:{port} did not open")
 
 
+MODULE = "github.com/ThiruvarankanM/parity/engine"
+
+
 def bin_dir(cfg: Config) -> Path:
-    return REPO / ".parity" / "bin"
+    if os.environ.get("PARITY_BIN_DIR"):
+        return Path(os.environ["PARITY_BIN_DIR"])
+    if (REPO / "engine").is_dir():
+        return REPO / ".parity" / "bin"
+    return Path.home() / ".cache" / "parity" / "bin"
 
 
 def build(cfg: Config) -> Path:
     out = bin_dir(cfg)
     out.mkdir(parents=True, exist_ok=True)
     for name in BINARIES:
-        subprocess.run(
-            ["go", "build", "-o", str(out / name), f"./cmd/{name}"],
-            cwd=REPO / "engine", check=True,
-        )
+        if (REPO / "engine").is_dir():
+            subprocess.run(["go", "build", "-o", str(out / name), f"./cmd/{name}"],
+                           cwd=REPO / "engine", check=True)
+        else:
+            # installed from a wheel: fetch the engine with go install
+            subprocess.run(["go", "install", f"{MODULE}/cmd/{name}@latest"], check=True,
+                           env={**os.environ, "GOBIN": str(out)})
     return out
 
 
 def binary(cfg: Config, name: str) -> str:
     path = bin_dir(cfg) / name
+    if os.environ.get("PARITY_BIN_DIR") and path.exists():
+        return str(path)
     if not path.exists() or os.environ.get("PARITY_REBUILD") or _stale(path):
         build(cfg)
     return str(path)
 
 
 def _stale(path: Path) -> bool:
+    if not (REPO / "engine").is_dir():
+        return False
     built = path.stat().st_mtime
     return any(f.stat().st_mtime > built for f in (REPO / "engine").rglob("*.go"))
 

@@ -4,6 +4,17 @@ Parity only talks HTTP to your services, so the language doesn't matter. You nee
 a `parity.yaml`, a way to reset each side, and some traffic.
 [targets/gotify](../targets/gotify) is a full example with no Postgres.
 
+## Install
+
+You need Python 3.12+, Go 1.26+ and a Postgres for the store.
+
+```sh
+uv tool install git+https://github.com/ThiruvarankanM/parity   # or: pipx install git+...
+```
+
+The first command that needs the engine fetches it with `go install` into
+`~/.cache/parity/bin`. To use binaries you built yourself, set `PARITY_BIN_DIR`.
+
 ## Config
 
 ```yaml
@@ -157,3 +168,20 @@ The output is compared like a response body (JSON field by field, otherwise as t
 noise such as timestamps is learned from the two old runs as usual. Other stores work the same
 way: `mysql -e ... --batch`, `mongoexport --jsonArray`, `redis-cli --json`. Order rows in the
 query, or list the table in `compare.unordered`. Re-run `parity baseline` after adding `state`.
+
+## GitHub Action
+
+Fail a pull request when parity drops. The store must already hold the recording and its
+baseline, so point `store:` at a database CI can reach (e.g. `store: ${PARITY_STORE}`):
+
+```yaml
+- uses: ThiruvarankanM/parity@main
+  env:
+    PARITY_STORE: ${{ secrets.PARITY_STORE }}
+  with:
+    recording: main
+    min: "0.98"      # fail below 98%
+    start: "true"    # start the new service with new.cmd first
+```
+
+The parity table is written to the job summary.
