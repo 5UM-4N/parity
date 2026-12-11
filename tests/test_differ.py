@@ -2,8 +2,8 @@ from parity.differ import Rules, compare
 from parity.normalize import Normalized
 
 
-def N(body, status=200, headers=None, is_json=True):
-    return Normalized(status, headers or {}, body, is_json)
+def N(body, status=200, headers=None, structured=True):
+    return Normalized(status, headers or {}, body, structured)
 
 
 def kinds(diffs):
@@ -54,11 +54,23 @@ def test_list_length_differs():
 
 
 def test_non_json_body():
-    d = compare(N("Not Found", is_json=False), N("not found", is_json=False))
+    d = compare(N("Not Found", structured=False), N("not found", structured=False))
     assert kinds(d) == [("body", "$")]
-    assert compare(N(None, 204, is_json=False), N(None, 204, is_json=False)) == []
+    assert compare(N(None, 204, structured=False), N(None, 204, structured=False)) == []
 
 
 def test_json_vs_text_body():
-    d = compare(N({"a": 1}), N("oops", is_json=False))
+    d = compare(N({"a": 1}), N("oops", structured=False))
     assert kinds(d) == [("body", "$")]
+
+
+def test_html_diff_points_at_the_changed_node():
+    from parity.normalize import Response, normalize
+
+    def page(word):
+        html = f"<html><body><h1>Shop</h1><p>{word}</p></body></html>".encode()
+        return normalize(Response(200, {"content-type": "text/html"}, html), [])
+
+    [d] = compare(page("in stock"), page("sold out"))
+    assert (d.kind, d.where, d.old, d.new) == ("value", "$.html.#[0].body.#[1].p.#[0]",
+                                               "in stock", "sold out")

@@ -44,3 +44,17 @@ session, the replayer:
   `Set-Cookie`, CSRF headers, `Location` ids, and HTML `<input name=csrf…>` / `<meta name=csrf-token>`.
 
 So a recorded login → form → POST flow keeps working on both sides.
+
+## Response formats
+
+Bodies are turned into trees, so diffs point at the exact spot and noise is learned per spot:
+
+| Body | Compared as | Example diff path |
+|---|---|---|
+| JSON | JSON (JWTs decoded to their claims) | `$.user.email` |
+| HTML | element tree, whitespace collapsed | `$.html.#[0].body.#[1].p.#[0]` |
+| XML / SOAP | element tree, namespace prefixes dropped | `$.Envelope.#[0].Body…` |
+| Multi-line text | list of lines | `$.$text[3]` |
+| Binary (images, PDF, gRPC…) | size + sha256 | `$.$binary.sha256` |
+
+Request bodies (JSON, forms, multipart, binary) are replayed byte for byte, with mapped values swapped in.

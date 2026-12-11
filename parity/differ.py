@@ -54,7 +54,7 @@ def compare(old: Normalized, new: Normalized, rules: Rules | None = None) -> lis
         o, n = old.headers.get(name), new.headers.get(name)
         if o != n:
             diffs.append(Difference(HEADER, (name,), o, n))
-    if old.is_json and new.is_json:
+    if old.structured and new.structured:
         _cmp(old.body, new.body, (), rules, diffs)
     elif old.body != new.body:
         diffs.append(Difference(BODY, (), _short(old.body), _short(new.body)))

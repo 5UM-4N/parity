@@ -32,7 +32,7 @@ def test_normalize_json_body_and_headers():
     )
     n = normalize(resp, ["content-type", "x-missing"])
     assert n.headers == {"content-type": "application/json"}
-    assert n.is_json
+    assert n.structured
     assert n.body["user"]["token"]["$jwt"]["claims"] == {"user": {"id": 1}}
 
 
@@ -40,3 +40,33 @@ def test_parse_body_non_json_and_empty():
     assert parse_body(b"") == (None, False)
     assert parse_body(b"Not Found") == ("Not Found", False)
     assert parse_body(b'"str"') == ("str", True)
+
+
+def test_html_becomes_tree():
+    html = (b"<!DOCTYPE html><html><body><p class=a>Hi <b>you</b></p><br><input name=q>"
+            b"</body></html>")
+    n = normalize(Response(200, {"Content-Type": "text/html"}, html), [])
+    assert n.structured
+    assert n.body == {"html": {"#": [{"body": {"#": [
+        {"p": {"@class": "a", "#": ["Hi", {"b": {"#": ["you"]}}]}},
+        {"br": {}}, {"input": {"@name": "q"}}]}}]}}
+
+
+def test_unclosed_html_tags_do_not_swallow_siblings():
+    n = normalize(Response(200, {"content-type": "text/html"}, b"<ul><li>a<li>b</ul><p>c"), [])
+    assert n.body["#"][1] == {"p": {"#": ["c"]}}
+
+
+def test_soap_xml_drops_namespaces():
+    xml = (b'<?xml version="1.0"?><soap:Envelope xmlns:soap="http://s"><soap:Body>'
+           b'<r id="1">ok</r></soap:Body></soap:Envelope>')
+    n = normalize(Response(200, {"content-type": "text/xml"}, xml), [])
+    assert n.body == {"Envelope": {"#": [{"Body": {"#": [{"r": {"@id": "1", "#": ["ok"]}}]}}]}}
+
+
+def test_text_lines_and_binary():
+    n = normalize(Response(200, {}, b"a\nb"), [])
+    assert n.body == {"$text": ["a", "b"]}
+    n = normalize(Response(200, {"content-type": "image/png"}, b"\x89PNG"), [])
+    assert n.body["$binary"]["size"] == 4
+    assert normalize(Response(404, {}, b"Not Found"), []).body == "Not Found"
