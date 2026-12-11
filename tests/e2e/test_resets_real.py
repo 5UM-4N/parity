@@ -47,11 +47,11 @@ def test_redis(tmp_path):
                     reason="set PARITY_REAL_MONGO=mongodb://host/db and install mongosh")
 def test_mongodb(tmp_path):
     (tmp_path / "items.json").write_text('{"_id": 1, "name": "cup"}')
-    sh(f"mongoimport --quiet --uri {MONGO} -c items --drop items.json", tmp_path)
-    sh(f"mongodump --quiet --uri {MONGO} --out seed", tmp_path)
+    sh(f"mongoimport --uri {MONGO} -c items --drop items.json", tmp_path)
+    sh(f"mongodump --uri {MONGO} --out seed", tmp_path)
     (tmp_path / "junk.json").write_text('{"_id": 2, "name": "junk"}')
-    sh(f"mongoimport --quiet --uri {MONGO} -c items junk.json", tmp_path)
-    sh(f"mongoimport --quiet --uri {MONGO} -c extra junk.json", tmp_path)
+    sh(f"mongoimport --uri {MONGO} -c items junk.json", tmp_path)
+    sh(f"mongoimport --uri {MONGO} -c extra junk.json", tmp_path)
     reset({"kind": "mongodb", "url": MONGO, "dump": "seed"}, tmp_path)
     assert sh(f"mongoexport --quiet --uri {MONGO} -c items", tmp_path) == '{"_id":1,"name":"cup"}'
     assert sh(f"mongoexport --quiet --uri {MONGO} -c extra", tmp_path) == ""
