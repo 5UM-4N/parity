@@ -20,7 +20,7 @@ replays the same traffic against both, and loops until every response matches.
 Needs Python 3.12+, Go 1.26+ and a Postgres for Parity's own store. Your services can be in any language.
 
 ```sh
-uv tool install git+https://github.com/ThiruvarankanM/parity
+uv tool install git+https://github.com/ThiruvarankanM/parity@v0.1.0
 ```
 
 Tell it where the old and new services run, and how to reset them, in `parity.yaml`:
@@ -101,7 +101,7 @@ Parity only speaks to your services over the network, so any language works.
 | sessions | cookie jar, CSRF tokens, issued ids and tokens mapped from old to new |
 | outside APIs | recorded once, mocked on replay |
 | privacy | emails, card numbers and chosen fields replaced with consistent fakes |
-| CI | `uses: ThiruvarankanM/parity@main` fails a PR when parity drops |
+| CI | `uses: ThiruvarankanM/parity@v0.1.0` fails a PR when parity drops |
 
 Details and config for each: [docs/USING.md](docs/USING.md).
 
