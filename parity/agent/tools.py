@@ -1,7 +1,9 @@
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..report import table
+from .docs import Docs
 from .guard import scan
 from .workspace import Workspace, WorkspaceError
 
@@ -33,11 +35,15 @@ SCHEMAS = [
           {"endpoint": _STR, "limit": {"type": "integer"}}),
 ]
 
+DOCS = _tool("search_docs", "Search the reference docs of the new service's language and "
+             "libraries. Use it before guessing syntax or APIs you are unsure of.",
+             {"query": _STR})
+
 _TYPES = {"string": str, "integer": int}
 
 
 def validate(name: str, args) -> str | None:
-    schema = next((s for s in SCHEMAS if s["name"] == name), None)
+    schema = next((s for s in [*SCHEMAS, DOCS] if s["name"] == name), None)
     if schema is None:
         return f"unknown tool {name}"
     if not isinstance(args, dict):
@@ -55,17 +61,27 @@ class Toolbox:
     groups: dict[str, list[str]]
     run_parity: Callable[[], dict]
     mismatches: Callable[[int, list[str], int], str]
+    docs: Docs | None = None
     last_run: int | None = None
     group: str | None = None
     history: list[dict] = field(default_factory=list)
 
+    @property
+    def schemas(self) -> list[dict]:
+        return [*SCHEMAS, DOCS] if self.docs else SCHEMAS
+
     def call(self, name: str, args) -> tuple[str, bool]:
         if err := validate(name, args):
             return err, True
+        if name == "search_docs" and not self.docs:
+            return "no docs configured", True
         try:
             return getattr(self, f"_{name}")(**args), False
-        except (WorkspaceError, RuntimeError, TimeoutError) as e:
+        except (WorkspaceError, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as e:
             return str(e), True
+
+    def _search_docs(self, query):
+        return self.docs.search(query)
 
     def _list_files(self, path):
         return "\n".join(self.ws.list_files(path)) or "(empty)"

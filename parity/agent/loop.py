@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from .budget import PRICES, Budget, BudgetExceeded
 from .guard import scan
-from .tools import SCHEMAS, Toolbox
+from .tools import Toolbox
 from .trace import Trace
 
 MODEL = "claude-opus-5-5"
@@ -12,8 +12,8 @@ SYSTEM = """You port a backend service from one stack to another, one endpoint g
 
 old/ holds the service being replaced. It is the specification: match its observable HTTP \
 behaviour exactly - status codes, JSON shape, field order where it matters, error bodies, \
-headers. new/ holds the port in progress (Python, FastAPI, psycopg). Keep its existing style \
-and reuse its helpers.
+headers. new/ holds the port in progress. Keep its language, existing style and helpers; when \
+search_docs is available, check unfamiliar syntax and APIs there instead of guessing.
 
 Parity is measured by replaying real recorded traffic against both services. Work in this \
 loop: read the old code for the group, write the new code, call run_parity, then read \
@@ -91,7 +91,7 @@ def run_group(llm, box: Toolbox, budget: Budget, trace: Trace, group: str,
         except BudgetExceeded as e:
             status, note = "budget", str(e)
             break
-        msg = llm(SYSTEM, SCHEMAS, messages)
+        msg = llm(SYSTEM, box.schemas, messages)
         if getattr(msg, "model", None) in PRICES:
             budget.model = msg.model
         cost = budget.charge(msg.usage)

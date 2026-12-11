@@ -5,6 +5,7 @@ from .. import analyze, db, engine, report
 from ..config import Config
 from ..service import Service
 from .budget import Budget
+from .docs import Docs
 from .guard import fingerprints
 from .loop import MODEL, Outcome, audit, run_group
 from .tools import Toolbox
@@ -33,7 +34,8 @@ def toolbox(cfg: Config, conn, recording: str, service: Service) -> Toolbox:
         return "\n\n".join(report.mismatch_text(r) for r in rows) or "no mismatches"
 
     return Toolbox(Workspace(cfg.old_src, cfg.new_src), fingerprints(db.request_bodies(conn, rec)),
-                   cfg.groups, run_parity, mismatches)
+                   cfg.groups, run_parity, mismatches,
+                   docs=Docs(cfg.docs, cfg.root) if cfg.docs else None)
 
 
 def port(cfg: Config, conn, recording: str, groups: list[str], llm, max_usd: float,

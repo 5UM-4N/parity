@@ -65,6 +65,8 @@ class Config:
     # outside APIs the service calls: recorded during `record`, mocked during replay
     deps: list[dict] = field(default_factory=list)
     # shell commands that print each side's data after a session, compared like a response
+    # reference docs for the agent: a folder, or {cmd: ...} run with the query as $1
+    docs: str | dict | None = None
     old_state: str | None = None
     new_state: str | None = None
 
@@ -107,6 +109,7 @@ def load(path: str | Path = "parity.yaml") -> Config:
         redact=raw.get("redact"),
         graphql=raw.get("graphql", []),
         deps=raw.get("deps", []),
+        docs=raw.get("docs"),
         old_state=raw["old"].get("state"),
         new_state=raw["new"].get("state"),
     )

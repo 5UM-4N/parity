@@ -200,3 +200,17 @@ Only reads (`GET`, `HEAD`, `OPTIONS`) are mirrored by default, since old and new
 the same database and a mirrored write would happen twice. Add `--writes` when new has its
 own data. Clients that send `X-Parity-Session` get per-session cookie and token mapping.
 The traffic is saved as a normal recording, so you can later `baseline` and `replay` it.
+
+## Docs for the agent
+
+`parity agent` knows popular stacks, but not every language or library (a new Jac release,
+an in-house framework). Give it docs to look things up in, and it gets a `search_docs` tool:
+
+```yaml
+docs: vendor/jaseci-docs              # a folder: markdown, text or code, searched by keyword
+# or
+docs: {cmd: "./scripts/ask-docs.sh"}  # any command; the query is passed as "$1"
+```
+
+A folder is split into sections at headings and the five best matches are returned. A command
+can call a search API, `grep`, or a local docs index. Without `docs:` the tool is not offered.
