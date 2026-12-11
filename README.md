@@ -94,7 +94,7 @@ uv run parity agent --recording rw1 --group tags --max-usd 5
 ```
 
 `docker compose up` runs the whole stack. A CI job builds the old service with it and runs the
-official RealWorld API tests against it (not yet run: needs Docker). `infra/aws` puts it on
+official RealWorld API tests against it (the 2024 app fails the current spec; see RESULTS). `infra/aws` puts it on
 one EC2 host; not applied yet.
 
 Tests: `make test` (Python + Go), `make cov` (coverage: Python 86%, Go recorder 87.5%,

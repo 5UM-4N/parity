@@ -123,6 +123,20 @@ Also tried and rejected: copying Prisma's exact SQL into the new service (tags g
 - raw JavaScript error messages echoed for bad request bodies
 - tag list order undefined when counts tie
 
+## Official RealWorld API tests against the old service
+
+CI builds the old service with `docker compose` and runs the official RealWorld Hurl suite
+(spec commit `4248dbe`) against it: **0 of 13 files pass**. The 2024 app predates the current
+spec, and the differences are deliberate or dated behaviour:
+- articles and tags by non-demo users are hidden from lists (the app's "demo" filter)
+- article lists still include `body` (newer spec removed it)
+- errors are not in the spec's `{"errors": {"profile": ["not found"]}}` shape
+- missing profile image is a placeholder URL instead of `null`
+- some invalid input returns 201 instead of 422
+
+Parity's target is the old service's real behaviour, not the spec, so this step is
+informational (`continue-on-error`).
+
 ## Bugs found in Parity itself
 
 - `get_mismatches` returned "no mismatches" for an unknown endpoint name instead of an

@@ -102,8 +102,9 @@ jobs:
       - run: docker compose up -d --build --wait old
       - run: timeout 120 bash -c 'until curl -sf localhost:3101/api/tags; do sleep 2; done'
       - run: git clone -q https://github.com/gothinkster/realworld spec && git -C spec checkout -q $SPEC
-      # the official RealWorld API tests (Hurl), run against the old service
-      - run: >-
+      # official RealWorld API tests (Hurl); the 2024 target predates the current spec, so report only
+      - continue-on-error: true
+        run: >-
           docker run --rm --network host -v "$PWD/spec/specs/api/hurl:/t" ghcr.io/orange-opensource/hurl:8.1.0
           --test --jobs 1 --variable host=http://localhost:3101 --variable uid=$RANDOM$RANDOM /t
       - if: always()

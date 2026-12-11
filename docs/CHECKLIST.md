@@ -6,10 +6,10 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 - [ ] Read Diffy blog + README, GoReplay README, Keploy docs (see REFERENCES)
 - [x] Write `docs/DESIGN.md` (1–2 pages): problem, parity definition, architecture, non-goals
 - [x] Add target as git submodule: `gothinkster/node-express-realworld-example-app` (TS + Express + Prisma + Postgres), pin a commit — done as a pinned clone in `scripts/fetch-target.sh` instead
-- [ ] `targets/realworld/old/` runs with `docker compose up` (app + its DB) — compose + CI `compose` job written; not run (no Docker locally, CI blocked by billing)
-- [ ] Run the RealWorld API tests against it — Postman was replaced upstream by Hurl; CI `compose` job runs them, not yet run
+- [x] `targets/realworld/old/` runs with `docker compose up` (app + its DB) — verified in CI
+- [x] Run the RealWorld API tests against it — Hurl suite (Postman was replaced upstream) runs in CI: 0/13 pass, old app predates the spec (RESULTS.md)
 - [x] Repo layout + `.gitignore` + Makefile (`make up`, `make test`)
-- [ ] GitHub Actions: lint + empty test job runs — workflow written, not yet run on GitHub
+- [x] GitHub Actions: lint + test jobs run
 
 ## Week 2 — Recorder (Go)
 - [ ] Learn: Go `net/http`, `httputil.ReverseProxy`, goroutines basics
@@ -66,7 +66,7 @@ Rule: tick a box only when it works, has a test, and you can explain it without 
 
 ## Week 8 — Ship
 - [x] Test coverage: Python 86%, Go recorder 87.5% / replayer 90.7% / store 66.7% (`make cov`)
-- [ ] CI: all tests + a small parity run on every PR — `parity` job written (record 30 sessions, replay, gate 98%, e2e milestones); not yet run on GitHub
+- [x] CI: all tests + a small parity run on every PR (record 30 sessions, replay, gate 98%, e2e milestones)
 - [ ] Terraform: ECS Fargate, RDS Postgres, ElastiCache Redis (or Redis in a container), S3 for recordings — single EC2 + compose written in `infra/aws`, not applied
 - [ ] Deployed demo URL (read-only results are fine; agent runs locally to control cost)
 - [x] README: problem, diagram, numbers table (see PLAN §8), how to run
