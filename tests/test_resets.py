@@ -15,6 +15,11 @@ def test_presets_build_commands():
     assert ms == "SQLCMDPASSWORD='p w' sqlcmd -S db,1433 -U sa -d app -i r.sql -b"
     mongo = resets.command({"kind": "mongodb", "url": "mongodb://h/app", "dump": "seed"}, "")
     assert "db.dropDatabase()" in mongo and "mongorestore" in mongo
+    es = resets.command({"kind": "elasticsearch", "url": "http://h:9200/", "index": "shop",
+                         "bulk": "seed.ndjson"}, "")
+    assert es == ("curl -fsS -o /dev/null -X DELETE 'http://h:9200/shop?ignore_unavailable=true'"
+                  " && curl -fsS -o /dev/null -H 'Content-Type: application/x-ndjson' "
+                  "--data-binary @seed.ndjson 'http://h:9200/_bulk?refresh=true'")
     both = resets.command([{"kind": "http", "url": "http://x/reset"},
                            {"kind": "docker", "container": "api"}], "http://x")
     assert both.startswith("curl -fsS -o /dev/null -X POST http://x/reset && docker restart api")

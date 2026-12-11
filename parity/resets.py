@@ -42,6 +42,16 @@ def _redis(r, url):
     return f"redis-cli -u {quote(r['url'])} FLUSHDB >/dev/null"
 
 
+def _elasticsearch(r, url):
+    base = r["url"].rstrip("/")
+    index = quote(f"{base}/{r['index']}?ignore_unavailable=true")
+    cmd = f"curl -fsS -o /dev/null -X DELETE {index}"
+    if r.get("bulk"):
+        cmd += (" && curl -fsS -o /dev/null -H 'Content-Type: application/x-ndjson' "
+                f"--data-binary @{quote(r['bulk'])} {quote(f'{base}/_bulk?refresh=true')}")
+    return cmd
+
+
 def _docker(r, url):
     return f"docker restart {quote(r['container'])} >/dev/null && {wait(r.get('wait', url))}"
 
@@ -67,8 +77,8 @@ def wait(url: str, seconds: int = 60) -> str:
 
 
 KINDS = {"sqlite": _sqlite, "postgres": _postgres, "mysql": _mysql, "mssql": _mssql,
-         "mongodb": _mongodb, "redis": _redis, "docker": _docker, "compose": _compose,
-         "http": _http, "cmd": _cmd}
+         "mongodb": _mongodb, "redis": _redis, "elasticsearch": _elasticsearch,
+         "docker": _docker, "compose": _compose, "http": _http, "cmd": _cmd}
 
 
 # turns `reset:` (one step or a list) into one shell command, steps run in order
