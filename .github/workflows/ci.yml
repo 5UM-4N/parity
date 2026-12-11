@@ -101,11 +101,10 @@ jobs:
       - run: ./scripts/fetch-target.sh
       - run: docker compose up -d --build --wait old
       - run: timeout 120 bash -c 'until curl -sf localhost:3101/api/tags; do sleep 2; done'
-      - run: |
-          curl -sLO https://github.com/Orange-OpenSource/hurl/releases/download/8.1.0/hurl_8.1.0_amd64.deb
-          sudo apt-get install -y ./hurl_8.1.0_amd64.deb
-          git clone -q https://github.com/gothinkster/realworld spec && git -C spec checkout -q $SPEC
+      - run: git clone -q https://github.com/gothinkster/realworld spec && git -C spec checkout -q $SPEC
       # the official RealWorld API tests (Hurl), run against the old service
-      - run: HOST=http://localhost:3101 bash spec/specs/api/run-api-tests-hurl.sh
+      - run: >-
+          docker run --rm --network host -v "$PWD/spec/specs/api/hurl:/t" ghcr.io/orange-opensource/hurl:8.1.0
+          --test --jobs 1 --variable host=http://localhost:3101 --variable uid=$RANDOM$RANDOM /t
       - if: always()
         run: docker compose logs old
