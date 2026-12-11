@@ -88,7 +88,10 @@ func (rec *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (rec *Recorder) onResponse(resp *http.Response) error {
 	c, _ := resp.Request.Context().Value(ctxKey{}).(*capture)
-	if c == nil {
+	if c == nil || c.skip && resp.StatusCode == http.StatusSwitchingProtocols {
+		return nil
+	}
+	if rec.tapStream(c, resp) {
 		return nil
 	}
 	body, full, err := readLimited(resp.Body, rec.maxBody)

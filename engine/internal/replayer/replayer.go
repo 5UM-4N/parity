@@ -31,6 +31,8 @@ type Replayer struct {
 	Client  *http.Client
 	Saver   Saver
 	MaxBody int64
+	// StreamWindow is how long to wait for SSE events or WebSocket replies.
+	StreamWindow time.Duration
 	// Progress is called after each session, if set.
 	Progress func(side string, done, total int)
 }
@@ -49,8 +51,9 @@ func New(saver Saver) *Replayer {
 				return http.ErrUseLastResponse
 			},
 		},
-		Saver:   saver,
-		MaxBody: 4 << 20,
+		Saver:        saver,
+		MaxBody:      4 << 20,
+		StreamWindow: 2 * time.Second,
 	}
 }
 
@@ -97,6 +100,11 @@ func (rp *Replayer) Replay(ctx context.Context, run int64, side Side, reqs []sto
 }
 
 func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *Mapper, jar Jar) store.Result {
+	if wire.IsWebSocket(r.Headers) {
+		return rp.sendWS(ctx, base, r, m, jar)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	body := r.Body
 	// protobuf has length prefixes, so a swapped value of another length would corrupt it
 	if !strings.HasPrefix(r.Headers["content-type"], "application/grpc") {
@@ -121,7 +129,13 @@ func (rp *Replayer) send(ctx context.Context, base string, r store.Request, m *M
 		return store.Result{Err: err.Error(), Duration: time.Since(start)}
 	}
 	defer resp.Body.Close()
-	out, err := io.ReadAll(io.LimitReader(resp.Body, rp.MaxBody))
+	var out []byte
+	if wire.IsEventStream(resp.Header) {
+		time.AfterFunc(rp.StreamWindow, cancel)
+		out = readEvents(resp.Body, wire.CountEvents(r.RespBody), rp.MaxBody)
+	} else {
+		out, err = io.ReadAll(io.LimitReader(resp.Body, rp.MaxBody))
+	}
 	res := store.Result{
 		Status:   resp.StatusCode,
 		Headers:  wire.WithTrailers(store.FlattenHeaders(resp.Header), resp.Trailer),

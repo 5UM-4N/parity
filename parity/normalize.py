@@ -31,7 +31,11 @@ def normalize(resp: Response, keep_headers: list[str]) -> Normalized:
     kept = {h: headers[h] for h in (k.lower() for k in keep_headers) if h in headers}
     if headers.get("content-type", "").startswith("application/grpc"):
         return Normalized(resp.status, kept, grpc_tree(resp.body, headers), True)
+    if headers.get("content-type", "").startswith("text/event-stream"):
+        return Normalized(resp.status, kept, sse_tree(resp.body), True)
     body, is_json = parse_body(resp.body)
+    if is_json and resp.status == 101 and isinstance(body, list):
+        return Normalized(resp.status, kept, {"$ws": [_ws_msg(m) for m in body]}, True)
     if is_json:
         return Normalized(resp.status, kept, _walk(body), True)
     body = tree(resp.body, headers.get("content-type", ""))
@@ -65,6 +69,39 @@ def tree(raw: bytes, content_type: str):
             pass
     lines = text.splitlines()
     return {"$text": lines} if len(lines) > 1 else text
+
+
+def _maybe_json(text: str):
+    try:
+        return _walk(json.loads(text))
+    except ValueError:
+        return text
+
+
+def _ws_msg(m):
+    if isinstance(m, dict) and m.get("type") == "text":
+        return {"text": _maybe_json(m.get("data", ""))}
+    return m
+
+
+def sse_tree(raw: bytes) -> dict:
+    events = []
+    for block in re.split(r"\r?\n\r?\n", raw.decode("utf-8", errors="replace")):
+        ev, data = {}, []
+        for line in block.splitlines():
+            if not line or line.startswith(":"):
+                continue
+            k, _, v = line.partition(":")
+            v = v[1:] if v.startswith(" ") else v
+            if k == "data":
+                data.append(v)
+            elif k in ("event", "id", "retry"):
+                ev[k] = v
+        if data:
+            ev["data"] = _maybe_json("\n".join(data))
+        if ev:
+            events.append(ev)
+    return {"$events": events}
 
 
 def grpc_tree(raw: bytes, headers: dict) -> dict:

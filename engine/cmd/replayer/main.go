@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/ThiruvarankanM/parity/engine/internal/replayer"
 	"github.com/ThiruvarankanM/parity/engine/internal/store"
@@ -34,6 +35,7 @@ func main() {
 	resetPath := flag.String("reset", "", "SQL script that truncates and reseeds the target db (sides that use a db url)")
 	sides := sideFlags{}
 	flag.Var(sides, "side", "side definition name=url,dburl or name=url,cmd:<reset command> (repeatable)")
+	window := flag.Duration("stream-window", 2*time.Second, "how long to collect SSE events or WebSocket replies")
 	flag.Parse()
 
 	if *storeURL == "" || *runID == 0 {
@@ -49,7 +51,7 @@ func main() {
 	}
 	defer st.Close()
 
-	if err := run(ctx, st, *runID, *resetPath, sides); err != nil {
+	if err := run(ctx, st, *runID, *resetPath, sides, *window); err != nil {
 		st.SetRunStatus(context.Background(), *runID, "failed")
 		log.Fatal(err)
 	}
@@ -58,7 +60,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides sideFlags) error {
+func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides sideFlags, window time.Duration) error {
 	r, err := st.Run(ctx, id)
 	if err != nil {
 		return err
@@ -68,6 +70,7 @@ func run(ctx context.Context, st *store.Store, id int64, resetPath string, sides
 		return err
 	}
 	rp := replayer.New(st)
+	rp.StreamWindow = window
 	rp.Progress = func(side string, done, total int) {
 		if done == total || done%10 == 0 {
 			log.Printf("%s: %d/%d sessions", side, done, total)

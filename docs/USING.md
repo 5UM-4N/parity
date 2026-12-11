@@ -113,3 +113,14 @@ numbers (`$.$grpc.messages[0].2.1`), and `grpc-status` / `grpc-message` are comp
 Endpoints are the method paths, e.g. `POST /shop.Orders/Get`. Limits: unary and
 server-streaming calls are compared whole; ids inside protobuf request bodies are not
 remapped (metadata such as `authorization` is); TLS-only servers need a plaintext port.
+
+## WebSocket and Server-Sent Events
+
+A WebSocket upgrade is recorded as two transcripts: what the client sent and what the server
+sent back. On replay the client messages are sent again (ids mapped), and replies are read
+until the recorded count arrives or the window passes (`-stream-window`, default 2s). Text
+messages that hold JSON are compared field by field: `$.$ws[0].text.status`.
+
+SSE (`text/event-stream`) is read until the recorded number of events arrives or the window
+passes, then compared event by event: `$.$events[2].data.total`. Limits: client messages are
+sent in one burst, not with their original timing; ping, pong and close frames are ignored.

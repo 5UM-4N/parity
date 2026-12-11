@@ -86,3 +86,15 @@ def test_grpc_error_without_body():
     h = {"content-type": "application/grpc", "grpc-status": "5", "grpc-message": "not found"}
     assert normalize(Response(200, h, b""), []).body == {
         "$grpc": {"status": "5", "message": "not found"}}
+
+
+def test_sse_events_parse_json_data():
+    raw = b'event: tick\nid: 1\ndata: {"n": 1}\n\n: keepalive\n\ndata: a\ndata: b\n\n'
+    n = normalize(Response(200, {"Content-Type": "text/event-stream"}, raw), [])
+    assert n.body == {"$events": [{"event": "tick", "id": "1", "data": {"n": 1}}, {"data": "a\nb"}]}
+
+
+def test_websocket_transcript_parses_text_messages():
+    msgs = [{"type": "text", "data": '{"ok": true}'}, {"type": "binary", "data": "AAE="}]
+    n = normalize(Response(101, {}, json.dumps(msgs).encode()), [])
+    assert n.body == {"$ws": [{"text": {"ok": True}}, {"type": "binary", "data": "AAE="}]}
