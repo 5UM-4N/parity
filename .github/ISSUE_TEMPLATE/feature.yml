@@ -1,0 +1,15 @@
+name: Feature request
+description: A protocol, format, store or workflow Parity should support
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you're porting
+      description: Old and new language/framework, and what blocks you today.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would help
+    validations:
+      required: true
